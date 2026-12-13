@@ -727,6 +727,66 @@ function drawGlobeView(ctx, w, h, solar) {
     });
   }
 
+  // Special meridians & subtle dashed meridian overlay on top of land (3D globe)
+  ctx.save();
+  ctx.strokeStyle = theme.grid;
+  ctx.lineWidth = 0.65;
+  ctx.setLineDash([3, 4]);
+  for (let lon = -180; lon < 180; lon += 30) {
+    if (lon === 0 || lon === 120 || lon === -180) continue;
+    ctx.beginPath();
+    let started = false;
+    for (let lat = -84; lat <= 84; lat += 6) {
+      const p = rotateToCamera(latLonToVec3(lat, lon), effCamLon, effCamLat);
+      if (p.z > 0) {
+        const px = cx + p.x * R;
+        const py = cy - p.y * R;
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+      } else {
+        started = false;
+      }
+    }
+    ctx.stroke();
+  }
+
+  const specialLons = [
+    { lon: 0,    label: '本初子午线 0°',  color: 'rgba(196, 181, 253, 0.45)', dash: [6, 4], width: 1.0 },
+    { lon: 120,  label: '120°E 北京时间', color: 'rgba(254, 240, 138, 0.42)', dash: [5, 4], width: 0.95 },
+    { lon: -180, label: '日界线 180°',    color: 'rgba(148, 163, 184, 0.38)', dash: [4, 4], width: 0.9 }
+  ];
+  for (const sp of specialLons) {
+    ctx.strokeStyle = sp.color;
+    ctx.lineWidth = sp.width;
+    ctx.setLineDash(sp.dash);
+    ctx.beginPath();
+    let started = false;
+    let labelPt = null;
+    for (let lat = -84; lat <= 84; lat += 4) {
+      const p = rotateToCamera(latLonToVec3(lat, sp.lon), effCamLon, effCamLat);
+      if (p.z > 0) {
+        const px = cx + p.x * R;
+        const py = cy - p.y * R;
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+        if (!labelPt && p.z > 0.5 && lat >= -18 && lat <= -8) {
+          labelPt = { x: px, y: py };
+        }
+      } else {
+        started = false;
+      }
+    }
+    ctx.stroke();
+    if (labelPt) {
+      ctx.setLineDash([]);
+      ctx.font = '500 10px sans-serif';
+      ctx.fillStyle = sp.color;
+      ctx.textAlign = 'left';
+      ctx.fillText(sp.label, labelPt.x + 4, labelPt.y);
+    }
+  }
+  ctx.restore();
+
   // Silky-smooth anti-aliased Day/Night Terminator & Twilight Shading via offscreen ImageData
   const sw = globeShadeCanvas.width;
   const sh = globeShadeCanvas.height;
@@ -970,6 +1030,40 @@ function drawMapView(ctx, w, h, solar) {
       ctx.stroke();
     });
   }
+
+  // Subtle dashed meridians overlay on top of land (2D map)
+  ctx.save();
+  ctx.strokeStyle = theme.grid;
+  ctx.lineWidth = 0.65;
+  ctx.setLineDash([3, 4]);
+  for (let lon = -150; lon <= 150; lon += 30) {
+    if (lon === 0 || lon === 120) continue;
+    const x = lonToX(lon);
+    ctx.beginPath();
+    ctx.moveTo(x, padY);
+    ctx.lineTo(x, padY + mapH);
+    ctx.stroke();
+  }
+  const mapSpecialLons = [
+    { lon: 0,   label: '0° 本初子午线', color: 'rgba(196, 181, 253, 0.48)', dash: [6, 4] },
+    { lon: 120, label: '120°E',         color: 'rgba(254, 240, 138, 0.45)', dash: [5, 4] }
+  ];
+  for (const sp of mapSpecialLons) {
+    const x = lonToX(sp.lon);
+    ctx.strokeStyle = sp.color;
+    ctx.lineWidth = 0.95;
+    ctx.setLineDash(sp.dash);
+    ctx.beginPath();
+    ctx.moveTo(x, padY);
+    ctx.lineTo(x, padY + mapH);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '500 10px sans-serif';
+    ctx.fillStyle = sp.color;
+    ctx.textAlign = 'left';
+    ctx.fillText(sp.label, x + 4, padY + mapH - 8);
+  }
+  ctx.restore();
 
   // Smooth Day/Night Terminator shading on 2D map via offscreen ImageData
   const mw = mapShadeCanvas.width;
