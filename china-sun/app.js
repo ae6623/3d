@@ -6,6 +6,7 @@ const state = {
   isPlaying: true,
   speed: 1, // 1x = 12 simulated minutes per real second
   viewMode: 'globe', // 'globe' | 'map'
+  helixMode: false, // 太阳系3D螺旋前进模式（默认关闭）
   mapTheme: 'political', // 默认 'political' (图1政区质感) | 'cyber' (图2赛博紫粉) | 'satellite' (深空卫星)
   refFrame: 'earth-fixed', // 默认：'earth-fixed' (地球不动太阳动) | 'sun-fixed' (太阳不动地球动)
   orbitTime: 0.6, // continuous orbital angle driver
@@ -50,6 +51,7 @@ const canvasHintEl = document.getElementById('canvasHint');
 const zoomControlsEl = document.getElementById('zoomControls');
 const zoomLabelEl = document.getElementById('zoomLabel');
 const frameToggleBtn = document.getElementById('frameToggleBtn');
+const helixToggleBtn = document.getElementById('helixToggleBtn');
 
 // Solar system planets (excluding Earth, which is rendered as the interactive 3D globe)
 const PLANETS = [
@@ -1328,6 +1330,141 @@ function drawComparisonChart() {
   compCtx.fill();
 }
 
+// ============================================================
+// 3D HELICAL SOLAR SYSTEM VORTEX MODE (太阳带着各位行星螺旋前进)
+// ============================================================
+function drawHelixView(ctx, w, h) {
+  ctx.clearRect(0, 0, w, h);
+
+  // Deep galactic nebula background
+  const bg = ctx.createRadialGradient(w * 0.72, h * 0.32, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
+  bg.addColorStop(0, '#181038');
+  bg.addColorStop(0.45, '#090e24');
+  bg.addColorStop(1, '#02040a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Moving starfield (streaming backward opposite to Sun's velocity)
+  const starShift = (state.orbitTime * 42) % 1000;
+  for (const s of STARS) {
+    const sx = ((s.x * w - starShift * (0.4 + s.r * 0.45)) % w + w) % w;
+    const sy = ((s.y * h + starShift * (0.18 + s.r * 0.2)) % h + h) % h;
+    ctx.fillStyle = `rgba(226, 232, 240, ${s.a})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Sun's forward trajectory axis: from bottom-left (tail) to top-right (Sun head)
+  const sunX = w * 0.78;
+  const sunY = h * 0.30;
+  const tailX = w * 0.06;
+  const tailY = h * 0.78;
+  const ax = sunX - tailX;
+  const ay = sunY - tailY;
+  const axisLen = Math.hypot(ax, ay) || 1;
+  // Forward unit vector (u) and perpendicular screen vector (v)
+  const ux = ax / axisLen;
+  const uy = ay / axisLen;
+  const vx = -uy;
+  const vy = ux;
+
+  // Draw glowing golden Sun trajectory wake
+  const wakeGrad = ctx.createLinearGradient(sunX, sunY, tailX, tailY);
+  wakeGrad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+  wakeGrad.addColorStop(0.35, 'rgba(251, 191, 36, 0.28)');
+  wakeGrad.addColorStop(1, 'rgba(249, 115, 22, 0.02)');
+  ctx.save();
+  ctx.strokeStyle = wakeGrad;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(sunX, sunY);
+  ctx.lineTo(tailX, tailY);
+  ctx.stroke();
+  ctx.restore();
+
+  const helixBodies = [
+    { name: '水星', r: 4.5, radius: 34,  speed: 4.8, phase: 0.4, color: '#cbd5e1', shade: '#64748b', trail: 'rgba(203, 213, 225, 0.45)', lag: 0.04 },
+    { name: '金星', r: 7.0, radius: 58,  speed: 3.1, phase: 2.0, color: '#fde047', shade: '#ca8a04', trail: 'rgba(253, 224, 71, 0.48)',  lag: 0.07 },
+    { name: '地球', r: 9.5, radius: 92,  speed: 2.2, phase: 3.6, color: '#38bdf8', shade: '#1d4ed8', trail: 'rgba(56, 189, 248, 0.72)',  lag: 0.11, isEarth: true },
+    { name: '火星', r: 6.5, radius: 124, speed: 1.55,phase: 5.0, color: '#fb923c', shade: '#9a3412', trail: 'rgba(249, 115, 22, 0.52)',  lag: 0.15 },
+    { name: '木星', r: 14,  radius: 170, speed: 0.95,phase: 1.1, color: '#fdba74', shade: '#c2410c', trail: 'rgba(251, 146, 60, 0.46)',  lag: 0.20, stripes: true },
+    { name: '土星', r: 11.5,radius: 215, speed: 0.68,phase: 4.4, color: '#fcd34d', shade: '#a16207', trail: 'rgba(252, 211, 77, 0.44)',  lag: 0.25, ring: true }
+  ];
+
+  const tNow = state.orbitTime * 1.4;
+  const maxRScale = Math.min(1, h / 560);
+
+  // Project a helical point at normalized distance s (0 = at Sun, 1 = far tail)
+  function projectHelix(s, rad, angle) {
+    const persp = 1 - s * 0.42; // perspective foreshortening toward tail
+    const bx = sunX - ax * s;
+    const by = sunY - ay * s;
+    const rEff = rad * maxRScale * persp;
+    const z = Math.sin(angle); // -1 (behind) to +1 (front)
+    const offsetPerp = Math.cos(angle) * rEff;
+    const offsetFwd = z * rEff * 0.24; // 3D oblique depth tilt
+    return {
+      x: bx + vx * offsetPerp + ux * offsetFwd,
+      y: by + vy * offsetPerp + uy * offsetFwd,
+      z,
+      persp
+    };
+  }
+
+  // 1. Draw glowing 3D spiral ribbon trails for each planet
+  const trailSteps = 110;
+  for (const b of helixBodies) {
+    ctx.save();
+    ctx.strokeStyle = b.trail;
+    ctx.lineWidth = b.isEarth ? 2.1 : 1.3;
+    ctx.beginPath();
+    for (let i = 0; i <= trailSteps; i++) {
+      const frac = i / trailSteps;
+      const s = b.lag + frac * (0.96 - b.lag);
+      const ang = (tNow - frac * 6.5) * b.speed + b.phase;
+      const pt = projectHelix(s, b.radius, ang);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2. Draw Sun leading the solar system at the front!
+  drawSunOrb(ctx, sunX, sunY, 34);
+  ctx.fillStyle = 'rgba(254, 243, 199, 0.72)';
+  ctx.font = '500 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('银河系前进方向 ↗ (约 220 km/s)', sunX - 28, sunY - 46);
+
+  // 3. Draw planets (depth-sorted by z so front planets overlap cleanly)
+  const planetDrawList = helixBodies.map(b => {
+    const ang = tNow * b.speed + b.phase;
+    const pt = projectHelix(b.lag, b.radius, ang);
+    return { b, pt, ang };
+  }).sort((a, c) => a.pt.z - c.pt.z);
+
+  for (const { b, pt } of planetDrawList) {
+    const scaled = { ...b, r: b.r * (0.85 + pt.z * 0.2) * maxRScale };
+    drawPlanetBody(ctx, pt.x, pt.y, scaled, sunX, sunY);
+
+    // Mini-helix Moon spiraling around Earth!
+    if (b.isEarth) {
+      const moonAng = tNow * 9.5;
+      const mx = pt.x + Math.cos(moonAng) * 20;
+      const my = pt.y + Math.sin(moonAng) * 14;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '500 9px sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('月球', mx, my - 6);
+    }
+  }
+}
+
 function renderAll() {
   const dpr = window.devicePixelRatio || 1;
   const rect = simCanvas.getBoundingClientRect();
@@ -1338,7 +1475,9 @@ function renderAll() {
   const solar = getSolarParams(state.dateStr, state.bjtMinutes);
   updateUI(solar);
 
-  if (state.viewMode === 'globe') {
+  if (state.helixMode) {
+    drawHelixView(simCtx, rect.width, rect.height);
+  } else if (state.viewMode === 'globe') {
     drawGlobeView(simCtx, rect.width, rect.height, solar);
   } else {
     drawMapView(simCtx, rect.width, rect.height, solar);
@@ -1376,6 +1515,8 @@ function bindEvents() {
 
   document.querySelectorAll('.view-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      state.helixMode = false;
+      helixToggleBtn.classList.remove('active');
       state.viewMode = btn.dataset.view;
       document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
@@ -1429,10 +1570,23 @@ function bindEvents() {
 
   // Reference frame toggle (太阳不动地球动 <-> 地球不动太阳动)
   frameToggleBtn.addEventListener('click', () => {
+    state.helixMode = false;
+    helixToggleBtn.classList.remove('active');
     state.refFrame = state.refFrame === 'sun-fixed' ? 'earth-fixed' : 'sun-fixed';
     const isEarthFixed = state.refFrame === 'earth-fixed';
     frameToggleBtn.classList.toggle('earth-fixed', isEarthFixed);
     frameToggleBtn.textContent = isEarthFixed ? '🌍 地球不动 · 太阳动' : '☀ 太阳不动 · 地球动';
+    renderAll();
+  });
+
+  // Helical 3D solar system vortex toggle (默认关闭，点开开启)
+  helixToggleBtn.addEventListener('click', () => {
+    state.helixMode = !state.helixMode;
+    helixToggleBtn.classList.toggle('active', state.helixMode);
+    canvasHintEl.textContent = state.helixMode
+      ? '太阳系 3D 螺旋前进模式 · 太阳带领行星在银河系中螺旋穿行'
+      : '拖动旋转 · 滚轮缩放（放大可看全部中国省会与世界名城）';
+    zoomControlsEl.style.display = state.helixMode || state.viewMode !== 'globe' ? 'none' : 'inline-flex';
     renderAll();
   });
 
