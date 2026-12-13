@@ -83,17 +83,17 @@ const mapShadeCtx = mapShadeCanvas.getContext('2d');
 // Three Earth visual themes: political (图1), cyber (图2), satellite (原深空卫星)
 const MAP_THEMES = {
   political: {
-    ocean: ['#092633', '#051722', '#020b12'],
-    mapOcean: '#051822',
-    atmo: ['rgba(45, 212, 191, 0.34)', 'rgba(20, 184, 166, 0.11)'],
-    rim: 'rgba(94, 234, 212, 0.55)',
-    grid: 'rgba(45, 212, 191, 0.24)',
-    border: 'rgba(6, 20, 30, 0.72)',
-    chinaBorder: 'rgba(254, 240, 138, 0.75)',
+    ocean: ['#0b122b', '#060a1a', '#02040c'],
+    mapOcean: '#060a1a',
+    atmo: ['rgba(56, 189, 248, 0.34)', 'rgba(129, 140, 248, 0.14)'],
+    rim: 'rgba(125, 211, 252, 0.58)',
+    grid: 'rgba(129, 140, 248, 0.22)',
+    border: 'rgba(6, 10, 26, 0.82)',
+    chinaBorder: 'rgba(254, 240, 138, 0.85)',
     palette: [
-      '#5bc08a', '#6388d8', '#c86c96', '#d4a65a', '#4db8b0',
-      '#8f73cc', '#c96f63', '#82be63', '#5ba5c9', '#b88652',
-      '#a868b8', '#4fa87a', '#d18660', '#7098c8'
+      '#38bdf8', '#818cf8', '#2dd4bf', '#a78bfa', '#34d399',
+      '#60a5fa', '#c084fc', '#22d3ee', '#6366f1', '#fb7185',
+      '#14b8a6', '#e879f9'
     ]
   },
   cyber: {
