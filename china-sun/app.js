@@ -405,7 +405,7 @@ function drawGlobeView(ctx, w, h, solar) {
     drawOrbitEllipse(ctx, sunX, sunY, earthOrbitRx, earthOrbitRy, 'rgba(56, 189, 248, 0.32)');
 
     // Draw Sun
-    drawSunOrb(ctx, sunX, sunY, 36);
+    drawSunOrb(ctx, sunX, sunY, 46);
 
     // Draw other planets orbiting fixed Sun
     for (const p of PLANETS) {
@@ -418,10 +418,10 @@ function drawGlobeView(ctx, w, h, solar) {
     // 切换模式：地球不动在中心，太阳、月球及其他行星跟着动
     cx = w * 0.5;
     cy = h * 0.5;
-    R = minDim * 0.24 * state.camZoom;
+    R = minDim * 0.19 * state.camZoom;
 
-    const sunOrbitRx = w * 0.42;
-    const sunOrbitRy = h * 0.39;
+    const sunOrbitRx = w * 0.39;
+    const sunOrbitRy = h * 0.37;
     const sunAngle = state.orbitTime * 0.42 + Math.PI;
     sunX = cx + Math.cos(sunAngle) * sunOrbitRx;
     sunY = cy + Math.sin(sunAngle) * sunOrbitRy;
@@ -431,9 +431,9 @@ function drawGlobeView(ctx, w, h, solar) {
 
     // Draw other planets following the moving Sun (Tychonic / geocentric motion)
     for (const p of PLANETS) {
-      const prx = maxOrbitRx * p.orbit * 0.56;
-      const pry = maxOrbitRy * p.orbit * 0.56;
-      drawOrbitEllipse(ctx, sunX, sunY, prx, pry, 'rgba(148, 163, 184, 0.11)');
+      const prx = maxOrbitRx * p.orbit * 0.48;
+      const pry = maxOrbitRy * p.orbit * 0.48;
+      drawOrbitEllipse(ctx, sunX, sunY, prx, pry, 'rgba(148, 163, 184, 0.13)');
       const a = state.orbitTime * p.speed + p.phase;
       const px = sunX + Math.cos(a) * prx;
       const py = sunY + Math.sin(a) * pry;
@@ -441,7 +441,7 @@ function drawGlobeView(ctx, w, h, solar) {
     }
 
     // Draw moving Sun (larger & more radiant)
-    drawSunOrb(ctx, sunX, sunY, 34);
+    drawSunOrb(ctx, sunX, sunY, 44);
   }
 
   // Sunlight rays from Sun toward Earth
