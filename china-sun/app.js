@@ -6,7 +6,7 @@ const state = {
   isPlaying: true,
   speed: 1, // 1x = 12 simulated minutes per real second
   viewMode: 'globe', // 'globe' | 'map'
-  refFrame: 'sun-fixed', // 'sun-fixed' (默认太阳不动地球动) | 'earth-fixed' (地球不动太阳动)
+  refFrame: 'earth-fixed', // 默认：'earth-fixed' (地球不动太阳动) | 'sun-fixed' (太阳不动地球动)
   orbitTime: 0.6, // continuous orbital angle driver
   selectedCityId: 'beijing',
   activeTab: 'featured', // 'featured' | 'china' | 'world'
@@ -405,7 +405,7 @@ function drawGlobeView(ctx, w, h, solar) {
     drawOrbitEllipse(ctx, sunX, sunY, earthOrbitRx, earthOrbitRy, 'rgba(56, 189, 248, 0.32)');
 
     // Draw Sun
-    drawSunOrb(ctx, sunX, sunY, 22);
+    drawSunOrb(ctx, sunX, sunY, 36);
 
     // Draw other planets orbiting fixed Sun
     for (const p of PLANETS) {
@@ -418,19 +418,21 @@ function drawGlobeView(ctx, w, h, solar) {
     // 切换模式：地球不动在中心，太阳、月球及其他行星跟着动
     cx = w * 0.5;
     cy = h * 0.5;
-    R = minDim * 0.25 * state.camZoom;
+    R = minDim * 0.24 * state.camZoom;
 
+    const sunOrbitRx = w * 0.42;
+    const sunOrbitRy = h * 0.39;
     const sunAngle = state.orbitTime * 0.42 + Math.PI;
-    sunX = cx + Math.cos(sunAngle) * earthOrbitRx * 1.15;
-    sunY = cy + Math.sin(sunAngle) * earthOrbitRy * 1.15;
+    sunX = cx + Math.cos(sunAngle) * sunOrbitRx;
+    sunY = cy + Math.sin(sunAngle) * sunOrbitRy;
 
     // Draw Sun's apparent orbit around Earth
-    drawOrbitEllipse(ctx, cx, cy, earthOrbitRx * 1.15, earthOrbitRy * 1.15, 'rgba(251, 191, 36, 0.26)', true);
+    drawOrbitEllipse(ctx, cx, cy, sunOrbitRx, sunOrbitRy, 'rgba(251, 191, 36, 0.24)', true);
 
     // Draw other planets following the moving Sun (Tychonic / geocentric motion)
     for (const p of PLANETS) {
-      const prx = maxOrbitRx * p.orbit * 0.52;
-      const pry = maxOrbitRy * p.orbit * 0.52;
+      const prx = maxOrbitRx * p.orbit * 0.56;
+      const pry = maxOrbitRy * p.orbit * 0.56;
       drawOrbitEllipse(ctx, sunX, sunY, prx, pry, 'rgba(148, 163, 184, 0.11)');
       const a = state.orbitTime * p.speed + p.phase;
       const px = sunX + Math.cos(a) * prx;
@@ -438,8 +440,8 @@ function drawGlobeView(ctx, w, h, solar) {
       drawPlanetBody(ctx, px, py, p, sunX, sunY);
     }
 
-    // Draw moving Sun
-    drawSunOrb(ctx, sunX, sunY, 20);
+    // Draw moving Sun (larger & more radiant)
+    drawSunOrb(ctx, sunX, sunY, 34);
   }
 
   // Sunlight rays from Sun toward Earth
