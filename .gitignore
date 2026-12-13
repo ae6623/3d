@@ -1,0 +1,7 @@
+# 发布标记文件（由应用发布工具自动生成，随构建产物变化）
+.wbapp_*.genie
+
+# 依赖与系统文件
+node_modules/
+.DS_Store
+Thumbs.db
