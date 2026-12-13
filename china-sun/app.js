@@ -412,14 +412,39 @@ function drawPlanetBody(ctx, x, y, p, sunX, sunY) {
   ctx.fillText(p.name, x, y + p.r + 12);
 }
 
-function drawMoon(ctx, ex, ey, earthR, moonAngle, sunX, sunY) {
+function drawMoonLayer(ctx, ex, ey, earthR, moonAngle, sunX, sunY, layer) {
   const orbitRx = earthR * 1.48;
-  const orbitRy = earthR * 0.52;
-  drawOrbitEllipse(ctx, ex, ey, orbitRx, orbitRy, 'rgba(203, 213, 225, 0.22)', true);
+  const orbitRy = earthR * 0.46;
+  const tilt = -0.18;
+  const cosT = Math.cos(tilt);
+  const sinT = Math.sin(tilt);
 
-  const mx = ex + Math.cos(moonAngle) * orbitRx;
-  const my = ey + Math.sin(moonAngle) * orbitRy;
-  const mr = Math.max(4.5, Math.min(8.5, earthR * 0.08));
+  // Draw back half (PI..2PI) or front half (0..PI) of tilted lunar orbit
+  ctx.save();
+  ctx.translate(ex, ey);
+  ctx.rotate(tilt);
+  ctx.strokeStyle = layer === 'front' ? 'rgba(226, 232, 240, 0.34)' : 'rgba(203, 213, 225, 0.16)';
+  ctx.lineWidth = layer === 'front' ? 1.15 : 0.9;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  if (layer === 'back') {
+    ctx.ellipse(0, 0, orbitRx, orbitRy, 0, Math.PI, Math.PI * 2);
+  } else {
+    ctx.ellipse(0, 0, orbitRx, orbitRy, 0, 0, Math.PI);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Check whether Moon is on front half (sin(moonAngle) >= 0) or back half (< 0)
+  const isFront = Math.sin(moonAngle) >= 0;
+  if ((layer === 'front' && !isFront) || (layer === 'back' && isFront)) return;
+
+  const lx = Math.cos(moonAngle) * orbitRx;
+  const ly = Math.sin(moonAngle) * orbitRy;
+  const mx = ex + lx * cosT - ly * sinT;
+  const my = ey + lx * sinT + ly * cosT;
+  const depthScale = isFront ? 1.08 : 0.88;
+  const mr = Math.max(5, Math.min(9.5, earthR * 0.085)) * depthScale;
 
   const dx = sunX - mx;
   const dy = sunY - my;
@@ -560,9 +585,9 @@ function drawGlobeView(ctx, w, h, solar) {
   }
   ctx.restore();
 
-  // Moon orbiting Earth
+  // Moon orbiting Earth (back half drawn behind Earth)
   const moonAngle = state.orbitTime * 2.6;
-  drawMoon(ctx, cx, cy, R, moonAngle, sunX, sunY);
+  drawMoonLayer(ctx, cx, cy, R, moonAngle, sunX, sunY, 'back');
 
   const theme = getTheme();
 
@@ -970,6 +995,9 @@ function drawGlobeView(ctx, w, h, solar) {
     ctx.fillText('S 南极', cx - ux * labelR, cy - uy * labelR);
     ctx.restore();
   }
+
+  // Moon orbiting Earth (front half drawn over Earth so it passes in front of the globe)
+  drawMoonLayer(ctx, cx, cy, R, moonAngle, sunX, sunY, 'front');
 }
 
 // ============================================================
