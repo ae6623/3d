@@ -85,7 +85,8 @@ body {
 }
 
 .season-pills,
-.view-switch {
+.view-switch,
+.theme-switch {
   display: inline-flex;
   background: rgba(8, 14, 28, 0.7);
   border: 1px solid var(--border);
@@ -95,7 +96,8 @@ body {
 }
 
 .pill,
-.view-btn {
+.view-btn,
+.theme-btn {
   border: none;
   background: transparent;
   color: var(--text-dim);
@@ -107,7 +109,8 @@ body {
 }
 
 .pill:hover,
-.view-btn:hover {
+.view-btn:hover,
+.theme-btn:hover {
   color: var(--text-main);
   background: rgba(255, 255, 255, 0.06);
 }
@@ -118,6 +121,13 @@ body {
   color: #fff;
   font-weight: 600;
   box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+}
+
+.theme-btn.active {
+  background: linear-gradient(135deg, #14b8a6, #0284c7);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(20, 184, 166, 0.35);
 }
 
 .frame-toggle-btn {

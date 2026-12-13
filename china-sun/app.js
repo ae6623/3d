@@ -6,6 +6,7 @@ const state = {
   isPlaying: true,
   speed: 1, // 1x = 12 simulated minutes per real second
   viewMode: 'globe', // 'globe' | 'map'
+  mapTheme: 'political', // 默认 'political' (图1政区质感) | 'cyber' (图2赛博紫粉) | 'satellite' (深空卫星)
   refFrame: 'earth-fixed', // 默认：'earth-fixed' (地球不动太阳动) | 'sun-fixed' (太阳不动地球动)
   orbitTime: 0.6, // continuous orbital angle driver
   selectedCityId: 'beijing',
@@ -79,16 +80,65 @@ mapShadeCanvas.width = 180;
 mapShadeCanvas.height = 90;
 const mapShadeCtx = mapShadeCanvas.getContext('2d');
 
-// Refined cartographic dark-satellite land palette (harmonious muted topographic tones)
-const LAND_PALETTE = [
-  '#1f4e46', '#24584e', '#285e4b', '#1e4a52',
-  '#2c5b48', '#255359', '#315a4a', '#214d42'
-];
+// Three Earth visual themes: political (图1), cyber (图2), satellite (原深空卫星)
+const MAP_THEMES = {
+  political: {
+    ocean: ['#092633', '#051722', '#020b12'],
+    mapOcean: '#051822',
+    atmo: ['rgba(45, 212, 191, 0.34)', 'rgba(20, 184, 166, 0.11)'],
+    rim: 'rgba(94, 234, 212, 0.55)',
+    grid: 'rgba(45, 212, 191, 0.24)',
+    border: 'rgba(6, 20, 30, 0.72)',
+    chinaBorder: 'rgba(254, 240, 138, 0.75)',
+    palette: [
+      '#5bc08a', '#6388d8', '#c86c96', '#d4a65a', '#4db8b0',
+      '#8f73cc', '#c96f63', '#82be63', '#5ba5c9', '#b88652',
+      '#a868b8', '#4fa87a', '#d18660', '#7098c8'
+    ]
+  },
+  cyber: {
+    ocean: ['#190b38', '#0d0521', '#050210'],
+    mapOcean: '#0d0521',
+    atmo: ['rgba(192, 132, 252, 0.36)', 'rgba(147, 51, 234, 0.14)'],
+    rim: 'rgba(216, 180, 254, 0.55)',
+    grid: 'rgba(168, 85, 247, 0.28)',
+    border: 'rgba(216, 180, 254, 0.38)',
+    chinaBorder: 'rgba(253, 164, 175, 0.85)',
+    palette: [
+      '#ec4899', '#9d174d', '#7e22ce', '#db2777', '#581c87',
+      '#be185d', '#6b21a8', '#f43f5e', '#4c1d95', '#a21caf'
+    ]
+  },
+  satellite: {
+    ocean: ['#0f4173', '#092a4f', '#04142b'],
+    mapOcean: '#0b335c',
+    atmo: ['rgba(56, 189, 248, 0.22)', 'rgba(56, 189, 248, 0.08)'],
+    rim: 'rgba(125, 211, 252, 0.35)',
+    grid: 'rgba(148, 197, 255, 0.14)',
+    border: 'rgba(148, 210, 240, 0.28)',
+    chinaBorder: 'rgba(253, 224, 71, 0.52)',
+    palette: [
+      '#1f4e46', '#24584e', '#285e4b', '#1e4a52',
+      '#2c5b48', '#255359', '#315a4a', '#214d42'
+    ]
+  }
+};
+
+function getTheme() {
+  return MAP_THEMES[state.mapTheme] || MAP_THEMES.political;
+}
 
 function getCountryFill(id) {
-  if (id === '156') return '#2d6a56'; // China subtly highlighted
+  const theme = getTheme();
   const num = parseInt(id, 10) || 0;
-  return LAND_PALETTE[num % LAND_PALETTE.length];
+  if (state.mapTheme === 'cyber') {
+    // Highlight major countries in bright neon-pink like the Science Map reference
+    const brightIds = ['156', '840', '036', '392', '276', '250', '826', '643', '076', '124'];
+    if (brightIds.includes(id)) return '#ec4899';
+    return theme.palette[(num * 7) % theme.palette.length];
+  }
+  if (state.mapTheme === 'satellite' && id === '156') return '#2d6a56';
+  return theme.palette[(num * 11 + 3) % theme.palette.length];
 }
 
 function loadHighResCountries() {
@@ -514,14 +564,16 @@ function drawGlobeView(ctx, w, h, solar) {
   const moonAngle = state.orbitTime * 2.6;
   drawMoon(ctx, cx, cy, R, moonAngle, sunX, sunY);
 
+  const theme = getTheme();
+
   // Atmosphere outer halo
-  const atmo = ctx.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.12);
-  atmo.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
-  atmo.addColorStop(0.6, 'rgba(56, 189, 248, 0.08)');
-  atmo.addColorStop(1, 'rgba(56, 189, 248, 0)');
+  const atmo = ctx.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.14);
+  atmo.addColorStop(0, theme.atmo[0]);
+  atmo.addColorStop(0.6, theme.atmo[1]);
+  atmo.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = atmo;
   ctx.beginPath();
-  ctx.arc(cx, cy, R * 1.12, 0, Math.PI * 2);
+  ctx.arc(cx, cy, R * 1.14, 0, Math.PI * 2);
   ctx.fill();
 
   // Clip to Earth sphere
@@ -530,17 +582,17 @@ function drawGlobeView(ctx, w, h, solar) {
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.clip();
 
-  // Base ocean fill (deep realistic bathymetric sapphire gradient)
+  // Base ocean fill (themed)
   const oceanGrad = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.08, cx, cy, R);
-  oceanGrad.addColorStop(0, '#0f4173');
-  oceanGrad.addColorStop(0.55, '#092a4f');
-  oceanGrad.addColorStop(1, '#04142b');
+  oceanGrad.addColorStop(0, theme.ocean[0]);
+  oceanGrad.addColorStop(0.55, theme.ocean[1]);
+  oceanGrad.addColorStop(1, theme.ocean[2]);
   ctx.fillStyle = oceanGrad;
   ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
 
   // Graticule (lat/lon grid)
-  ctx.strokeStyle = 'rgba(148, 197, 255, 0.14)';
-  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = theme.grid;
+  ctx.lineWidth = state.mapTheme === 'satellite' ? 0.8 : 0.95;
   for (let lat = -60; lat <= 60; lat += 30) {
     ctx.beginPath();
     let started = false;
@@ -599,10 +651,8 @@ function drawGlobeView(ctx, w, h, solar) {
       if (hasVisible) {
         ctx.fillStyle = getCountryFill(country.id);
         ctx.fill();
-        ctx.strokeStyle = country.id === '156'
-          ? 'rgba(253, 224, 71, 0.52)'
-          : 'rgba(148, 210, 240, 0.28)';
-        ctx.lineWidth = country.id === '156' ? 1.15 : 0.65;
+        ctx.strokeStyle = country.id === '156' ? theme.chinaBorder : theme.border;
+        ctx.lineWidth = country.id === '156' ? 1.15 : 0.7;
         ctx.stroke();
       }
     }
@@ -770,8 +820,8 @@ function drawGlobeView(ctx, w, h, solar) {
   ctx.restore();
 
   // Crisp Earth rim border
-  ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = theme.rim;
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.stroke();
@@ -791,12 +841,14 @@ function drawMapView(ctx, w, h, solar) {
   const lonToX = lon => padX + ((lon + 180) / 360) * mapW;
   const latToY = lat => padY + ((90 - lat) / 180) * mapH;
 
+  const theme = getTheme();
+
   // Ocean base
-  ctx.fillStyle = '#0d3b66';
+  ctx.fillStyle = theme.mapOcean;
   ctx.fillRect(padX, padY, mapW, mapH);
 
   // Grid
-  ctx.strokeStyle = 'rgba(148, 197, 255, 0.14)';
+  ctx.strokeStyle = theme.grid;
   ctx.lineWidth = 0.8;
   for (let lat = -60; lat <= 60; lat += 30) {
     const y = latToY(lat);
@@ -829,10 +881,8 @@ function drawMapView(ctx, w, h, solar) {
       }
       ctx.fillStyle = getCountryFill(country.id);
       ctx.fill();
-      ctx.strokeStyle = country.id === '156'
-        ? 'rgba(253, 224, 71, 0.55)'
-        : 'rgba(148, 210, 240, 0.28)';
-      ctx.lineWidth = country.id === '156' ? 1.1 : 0.6;
+      ctx.strokeStyle = country.id === '156' ? theme.chinaBorder : theme.border;
+      ctx.lineWidth = country.id === '156' ? 1.1 : 0.65;
       ctx.stroke();
     }
   } else {
@@ -1132,6 +1182,16 @@ function bindEvents() {
         });
         renderAll();
       }
+    });
+  });
+
+  // Earth map theme switcher (政区质感 / 赛博紫粉 / 深空卫星)
+  document.querySelectorAll('.theme-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.mapTheme = btn.dataset.theme;
+      document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderAll();
     });
   });
 
