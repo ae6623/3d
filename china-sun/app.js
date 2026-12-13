@@ -66,6 +66,52 @@ function getTabCities() {
 }
 
 let citySunCache = {};
+let COUNTRY_FEATURES = null; // Loaded from assets/countries-110m.json
+
+// Offscreen canvases for silky-smooth anti-aliased day/night terminator shading
+const globeShadeCanvas = document.createElement('canvas');
+globeShadeCanvas.width = 160;
+globeShadeCanvas.height = 160;
+const globeShadeCtx = globeShadeCanvas.getContext('2d');
+
+const mapShadeCanvas = document.createElement('canvas');
+mapShadeCanvas.width = 180;
+mapShadeCanvas.height = 90;
+const mapShadeCtx = mapShadeCanvas.getContext('2d');
+
+// Refined cartographic dark-satellite land palette (harmonious muted topographic tones)
+const LAND_PALETTE = [
+  '#1f4e46', '#24584e', '#285e4b', '#1e4a52',
+  '#2c5b48', '#255359', '#315a4a', '#214d42'
+];
+
+function getCountryFill(id) {
+  if (id === '156') return '#2d6a56'; // China subtly highlighted
+  const num = parseInt(id, 10) || 0;
+  return LAND_PALETTE[num % LAND_PALETTE.length];
+}
+
+function loadHighResCountries() {
+  if (typeof topojson === 'undefined') return;
+  fetch('assets/countries-110m.json')
+    .then(r => r.json())
+    .then(topo => {
+      const geo = topojson.feature(topo, topo.objects.countries);
+      COUNTRY_FEATURES = geo.features.map(f => {
+        const rings = [];
+        if (f.geometry.type === 'Polygon') {
+          rings.push(...f.geometry.coordinates);
+        } else if (f.geometry.type === 'MultiPolygon') {
+          for (const poly of f.geometry.coordinates) {
+            rings.push(...poly);
+          }
+        }
+        return { id: String(f.id || ''), rings };
+      });
+      renderAll();
+    })
+    .catch(() => { /* fallback to built-in WORLD_POLYGONS */ });
+}
 
 function recomputeCitySunCache() {
   citySunCache = {};
@@ -484,10 +530,11 @@ function drawGlobeView(ctx, w, h, solar) {
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.clip();
 
-  // Base ocean fill (day ocean)
-  const oceanGrad = ctx.createRadialGradient(cx - R * 0.2, cy - R * 0.2, R * 0.1, cx, cy, R);
-  oceanGrad.addColorStop(0, '#124e89');
-  oceanGrad.addColorStop(1, '#082548');
+  // Base ocean fill (deep realistic bathymetric sapphire gradient)
+  const oceanGrad = ctx.createRadialGradient(cx - R * 0.25, cy - R * 0.25, R * 0.08, cx, cy, R);
+  oceanGrad.addColorStop(0, '#0f4173');
+  oceanGrad.addColorStop(0.55, '#092a4f');
+  oceanGrad.addColorStop(1, '#04142b');
   ctx.fillStyle = oceanGrad;
   ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
 
@@ -527,81 +574,109 @@ function drawGlobeView(ctx, w, h, solar) {
     ctx.stroke();
   }
 
-  // Continents with rich natural regional colors
-  WORLD_POLYGONS.forEach((poly, idx) => {
-    const style = CONTINENT_STYLES[idx] || CONTINENT_STYLES[0];
-    ctx.beginPath();
-    let hasVisible = false;
-    let started = false;
-    for (let i = 0; i < poly.length; i++) {
-      const [lon, lat] = poly[i];
-      const p = rotateToCamera(latLonToVec3(lat, lon), effCamLon, effCamLat);
-      if (p.z > -0.05) {
-        hasVisible = true;
-        const px = cx + p.x * R;
-        const py = cy - p.y * R;
-        if (!started) { ctx.moveTo(px, py); started = true; }
-        else ctx.lineTo(px, py);
-      } else {
-        started = false;
+  // High-res Natural Earth countries with crisp national borders (fallback to WORLD_POLYGONS)
+  if (COUNTRY_FEATURES) {
+    ctx.lineJoin = 'round';
+    for (const country of COUNTRY_FEATURES) {
+      ctx.beginPath();
+      let hasVisible = false;
+      for (const ring of country.rings) {
+        let started = false;
+        for (let i = 0; i < ring.length; i++) {
+          const [lon, lat] = ring[i];
+          const p = rotateToCamera(latLonToVec3(lat, lon), effCamLon, effCamLat);
+          if (p.z > -0.02) {
+            hasVisible = true;
+            const px = cx + p.x * R;
+            const py = cy - p.y * R;
+            if (!started) { ctx.moveTo(px, py); started = true; }
+            else ctx.lineTo(px, py);
+          } else {
+            started = false;
+          }
+        }
+      }
+      if (hasVisible) {
+        ctx.fillStyle = getCountryFill(country.id);
+        ctx.fill();
+        ctx.strokeStyle = country.id === '156'
+          ? 'rgba(253, 224, 71, 0.52)'
+          : 'rgba(148, 210, 240, 0.28)';
+        ctx.lineWidth = country.id === '156' ? 1.15 : 0.65;
+        ctx.stroke();
       }
     }
-    if (hasVisible) {
-      ctx.fillStyle = style.fill;
-      ctx.strokeStyle = style.stroke;
-      ctx.lineWidth = 1.1;
-      ctx.fill();
-      ctx.stroke();
-    }
-  });
+  } else {
+    WORLD_POLYGONS.forEach((poly, idx) => {
+      const style = CONTINENT_STYLES[idx] || CONTINENT_STYLES[0];
+      ctx.beginPath();
+      let hasVisible = false;
+      let started = false;
+      for (let i = 0; i < poly.length; i++) {
+        const [lon, lat] = poly[i];
+        const p = rotateToCamera(latLonToVec3(lat, lon), effCamLon, effCamLat);
+        if (p.z > -0.05) {
+          hasVisible = true;
+          const px = cx + p.x * R;
+          const py = cy - p.y * R;
+          if (!started) { ctx.moveTo(px, py); started = true; }
+          else ctx.lineTo(px, py);
+        } else {
+          started = false;
+        }
+      }
+      if (hasVisible) {
+        ctx.fillStyle = style.fill;
+        ctx.strokeStyle = style.stroke;
+        ctx.lineWidth = 1.1;
+        ctx.fill();
+        ctx.stroke();
+      }
+    });
+  }
 
-  // Per-pixel / coarse-grid real-time Day/Night Terminator & Twilight Shading overlay
-  // Clip iteration bounds to canvas viewport so zooming in stays fast & 60fps
-  const step = state.camZoom > 1.8 ? 6 : 4;
-  const x0 = Math.max(0, Math.floor(cx - R));
-  const y0 = Math.max(0, Math.floor(cy - R));
-  const x1 = Math.min(w, Math.ceil(cx + R));
-  const y1 = Math.min(h, Math.ceil(cy + R));
+  // Silky-smooth anti-aliased Day/Night Terminator & Twilight Shading via offscreen ImageData
+  const sw = globeShadeCanvas.width;
+  const sh = globeShadeCanvas.height;
+  const imgData = globeShadeCtx.createImageData(sw, sh);
+  const data = imgData.data;
+  const half = sw * 0.5;
 
-  for (let py = y0; py <= y1; py += step) {
-    const ny = -(py - cy) / R;
+  for (let y = 0; y < sh; y++) {
+    const ny = -(y + 0.5 - half) / half;
     const ny2 = ny * ny;
-    for (let px = x0; px <= x1; px += step) {
-      const nx = (px - cx) / R;
+    for (let x = 0; x < sw; x++) {
+      const nx = (x + 0.5 - half) / half;
       const r2 = nx * nx + ny2;
-      if (r2 > 1.02) continue;
-      const nz = Math.sqrt(Math.max(0, 1 - r2));
-      // Dot product with sun vector in camera space = sin(solar elevation)
+      if (r2 > 1.0) continue;
+      const nz = Math.sqrt(1 - r2);
       const dot = nx * sunCam.x + ny * sunCam.y + nz * sunCam.z;
+      const idx = (y * sw + x) * 4;
 
       if (dot < -0.18) {
-        // Deep night
-        ctx.fillStyle = 'rgba(3, 8, 22, 0.78)';
-        ctx.fillRect(px, py, step, step);
-      } else if (dot < 0.08) {
-        // Twilight / Sunset-Sunrise golden band
-        const t = (dot + 0.18) / 0.26; // 0 at night edge, 1 at day edge
-        const darkAlpha = (1 - t) * 0.74;
-        ctx.fillStyle = `rgba(3, 8, 22, ${darkAlpha.toFixed(2)})`;
-        ctx.fillRect(px, py, step, step);
-
-        // Warm sunset glow (magenta-orange-gold) peaking around dot = -0.02
-        const glow = Math.exp(-Math.pow((dot + 0.02) / 0.075, 2));
-        if (glow > 0.06) {
-          const rCol = dot < -0.04 ? 236 : 249;
-          const gCol = dot < -0.04 ? 72 : 115;
-          const bCol = dot < -0.04 ? 153 : 22;
-          ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${(glow * 0.48).toFixed(2)})`;
-          ctx.fillRect(px, py, step, step);
-        }
-      } else if (dot > 0.75) {
-        // Subtle warm solar highlight near subsolar point
-        const hi = (dot - 0.75) / 0.25;
-        ctx.fillStyle = `rgba(254, 240, 138, ${(hi * 0.16).toFixed(2)})`;
-        ctx.fillRect(px, py, step, step);
+        data[idx] = 2; data[idx + 1] = 6; data[idx + 2] = 18; data[idx + 3] = 202;
+      } else if (dot < 0.12) {
+        const t = (dot + 0.18) / 0.30; // 0..1
+        const darkA = (1 - t) * 195;
+        const glow = Math.exp(-Math.pow((dot + 0.015) / 0.068, 2));
+        // Blend deep night blue with warm amber-rose twilight
+        const r = Math.min(255, 2 + glow * 245);
+        const g = Math.min(255, 6 + glow * (dot < -0.04 ? 75 : 130));
+        const b = Math.min(255, 18 + glow * (dot < -0.04 ? 120 : 30));
+        data[idx] = r;
+        data[idx + 1] = g;
+        data[idx + 2] = b;
+        data[idx + 3] = Math.min(225, darkA + glow * 110);
+      } else if (dot > 0.72) {
+        const hi = (dot - 0.72) / 0.28;
+        data[idx] = 254; data[idx + 1] = 243; data[idx + 2] = 199;
+        data[idx + 3] = Math.round(hi * 36);
       }
     }
   }
+  globeShadeCtx.putImageData(imgData, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(globeShadeCanvas, cx - R, cy - R, R * 2, R * 2);
 
   // Subsolar point marker on globe (if facing camera)
   if (sunCam.z > 0) {
@@ -738,47 +813,74 @@ function drawMapView(ctx, w, h, solar) {
     ctx.stroke();
   }
 
-  // Continents on 2D map with rich regional colors
-  WORLD_POLYGONS.forEach((poly, idx) => {
-    const style = CONTINENT_STYLES[idx] || CONTINENT_STYLES[0];
-    ctx.beginPath();
-    poly.forEach(([lon, lat], i) => {
-      const x = lonToX(lon);
-      const y = latToY(lat);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fillStyle = style.fill;
-    ctx.strokeStyle = style.stroke;
-    ctx.lineWidth = 1;
-    ctx.fill();
-    ctx.stroke();
-  });
-
-  // Day/Night Terminator shading
-  const stepX = 5;
-  const stepY = 5;
-  for (let py = padY; py < padY + mapH; py += stepY) {
-    const lat = 90 - ((py - padY) / mapH) * 180;
-    for (let px = padX; px < padX + mapW; px += stepX) {
-      const lon = ((px - padX) / mapW) * 360 - 180;
-      const elev = getSolarElevation(lat, lon, solar);
-      if (elev < -10) {
-        ctx.fillStyle = 'rgba(3, 8, 22, 0.74)';
-        ctx.fillRect(px, py, stepX, stepY);
-      } else if (elev < 4) {
-        const t = (elev + 10) / 14;
-        ctx.fillStyle = `rgba(3, 8, 22, ${((1 - t) * 0.7).toFixed(2)})`;
-        ctx.fillRect(px, py, stepX, stepY);
-        const glow = Math.exp(-Math.pow((elev + 1.5) / 3.5, 2));
-        if (glow > 0.1) {
-          ctx.fillStyle = `rgba(249, 115, 22, ${(glow * 0.42).toFixed(2)})`;
-          ctx.fillRect(px, py, stepX, stepY);
+  // High-res countries on 2D map with crisp national borders
+  if (COUNTRY_FEATURES) {
+    for (const country of COUNTRY_FEATURES) {
+      ctx.beginPath();
+      for (const ring of country.rings) {
+        for (let i = 0; i < ring.length; i++) {
+          const [lon, lat] = ring[i];
+          const x = lonToX(lon);
+          const y = latToY(lat);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
         }
+        ctx.closePath();
+      }
+      ctx.fillStyle = getCountryFill(country.id);
+      ctx.fill();
+      ctx.strokeStyle = country.id === '156'
+        ? 'rgba(253, 224, 71, 0.55)'
+        : 'rgba(148, 210, 240, 0.28)';
+      ctx.lineWidth = country.id === '156' ? 1.1 : 0.6;
+      ctx.stroke();
+    }
+  } else {
+    WORLD_POLYGONS.forEach((poly, idx) => {
+      const style = CONTINENT_STYLES[idx] || CONTINENT_STYLES[0];
+      ctx.beginPath();
+      poly.forEach(([lon, lat], i) => {
+        const x = lonToX(lon);
+        const y = latToY(lat);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = style.fill;
+      ctx.strokeStyle = style.stroke;
+      ctx.lineWidth = 1;
+      ctx.fill();
+      ctx.stroke();
+    });
+  }
+
+  // Smooth Day/Night Terminator shading on 2D map via offscreen ImageData
+  const mw = mapShadeCanvas.width;
+  const mh = mapShadeCanvas.height;
+  const mImg = mapShadeCtx.createImageData(mw, mh);
+  const md = mImg.data;
+  for (let y = 0; y < mh; y++) {
+    const lat = 90 - ((y + 0.5) / mh) * 180;
+    for (let x = 0; x < mw; x++) {
+      const lon = ((x + 0.5) / mw) * 360 - 180;
+      const elev = getSolarElevation(lat, lon, solar);
+      const idx = (y * mw + x) * 4;
+      if (elev < -10) {
+        md[idx] = 2; md[idx + 1] = 6; md[idx + 2] = 18; md[idx + 3] = 192;
+      } else if (elev < 6) {
+        const t = (elev + 10) / 16;
+        const darkA = (1 - t) * 185;
+        const glow = Math.exp(-Math.pow((elev + 1.2) / 3.8, 2));
+        md[idx] = Math.min(255, 2 + glow * 245);
+        md[idx + 1] = Math.min(255, 6 + glow * 120);
+        md[idx + 2] = Math.min(255, 18 + glow * 45);
+        md[idx + 3] = Math.min(215, darkA + glow * 95);
       }
     }
   }
+  mapShadeCtx.putImageData(mImg, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(mapShadeCanvas, padX, padY, mapW, mapH);
 
   // Subsolar point
   const sx = lonToX(solar.subsolarLon);
@@ -1136,6 +1238,7 @@ function loop(ts) {
 initHourTicks();
 initCityCards();
 recomputeCitySunCache();
+loadHighResCountries();
 bindEvents();
 renderAll();
 requestAnimationFrame(loop);
