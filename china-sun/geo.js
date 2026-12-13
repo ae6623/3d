@@ -47,13 +47,35 @@ const CITIES = [
   { id: 'stpetersburg',name: '圣彼得堡',   en: 'St. Petersburg',lat: 59.9311,  lon: 30.3609,   color: '#f43f5e', group: 'world', featured: false, priority: 2 },
   { id: 'istanbul',    name: '伊斯坦布尔', en: 'Istanbul',      lat: 41.0082,  lon: 28.9784,   color: '#f59e0b', group: 'world', featured: false, priority: 2 },
 
-  // 亚太 / 非洲 / 南美
-  { id: 'tokyo',       name: '东京',       en: 'Tokyo',         lat: 35.6762,  lon: 139.6503,  color: '#f87171', group: 'world', featured: false, priority: 1 },
-  { id: 'sydney',      name: '悉尼',       en: 'Sydney',        lat: -33.8688, lon: 151.2093,  color: '#2dd4bf', group: 'world', featured: false, priority: 1 },
-  { id: 'delhi',       name: '新德里',     en: 'New Delhi',     lat: 28.6139,  lon: 77.2090,   color: '#facc15', group: 'world', featured: false, priority: 2 },
-  { id: 'cairo',       name: '开罗',       en: 'Cairo',         lat: 30.0444,  lon: 31.2357,   color: '#fb923c', group: 'world', featured: false, priority: 2 },
-  { id: 'saopaulo',    name: '圣保罗',     en: 'São Paulo',     lat: -23.5505, lon: -46.6333,  color: '#4ade80', group: 'world', featured: false, priority: 1 },
-  { id: 'vladivostok', name: '海参崴',     en: 'Vladivostok',   lat: 43.1155,  lon: 131.8855,  color: '#f43f5e', group: 'world', featured: false, priority: 2 },
+  // 亚太 / 中东 / 非洲 / 拉美 / 大洋洲
+  { id: 'tokyo',       name: '东京',         en: 'Tokyo',         lat: 35.6762,  lon: 139.6503,  color: '#f87171', group: 'world', featured: false, priority: 1 },
+  { id: 'sydney',      name: '悉尼',         en: 'Sydney',        lat: -33.8688, lon: 151.2093,  color: '#2dd4bf', group: 'world', featured: false, priority: 1 },
+  { id: 'melbourne',   name: '墨尔本',       en: 'Melbourne',     lat: -37.8136, lon: 144.9631,  color: '#5eead4', group: 'world', featured: false, priority: 2 },
+  { id: 'auckland',    name: '奥克兰',       en: 'Auckland',      lat: -36.8485, lon: 174.7633,  color: '#38bdf8', group: 'world', featured: false, priority: 1 },
+  { id: 'delhi',       name: '新德里',       en: 'New Delhi',     lat: 28.6139,  lon: 77.2090,   color: '#facc15', group: 'world', featured: false, priority: 1 },
+  { id: 'dubai',       name: '迪拜',         en: 'Dubai',         lat: 25.2048,  lon: 55.2708,   color: '#fbbf24', group: 'world', featured: false, priority: 1 },
+  { id: 'riyadh',      name: '利雅得',       en: 'Riyadh',        lat: 24.7136,  lon: 46.6753,   color: '#fde047', group: 'world', featured: false, priority: 2 },
+  { id: 'vladivostok', name: '海参崴',       en: 'Vladivostok',   lat: 43.1155,  lon: 131.8855,  color: '#f43f5e', group: 'world', featured: false, priority: 2 },
+
+  // 非洲核心城市
+  { id: 'cairo',       name: '开罗',         en: 'Cairo',         lat: 30.0444,  lon: 31.2357,   color: '#fb923c', group: 'world', featured: false, priority: 1 },
+  { id: 'casablanca',  name: '卡萨布兰卡',   en: 'Casablanca',    lat: 33.5731,  lon: -7.5898,   color: '#facc15', group: 'world', featured: false, priority: 1 },
+  { id: 'algiers',     name: '阿尔及尔',     en: 'Algiers',       lat: 36.7538,  lon: 3.0588,    color: '#fdba74', group: 'world', featured: false, priority: 2 },
+  { id: 'lagos',       name: '拉各斯',       en: 'Lagos',         lat: 6.5244,   lon: 3.3792,    color: '#34d399', group: 'world', featured: false, priority: 1 },
+  { id: 'dakar',       name: '达喀尔',       en: 'Dakar',         lat: 14.7167,  lon: -17.4677,  color: '#fbbf24', group: 'world', featured: false, priority: 2 },
+  { id: 'nairobi',     name: '内罗毕',       en: 'Nairobi',       lat: -1.2921,  lon: 36.8219,   color: '#22d3ee', group: 'world', featured: false, priority: 1 },
+  { id: 'addisababa',  name: '亚的斯亚贝巴', en: 'Addis Ababa',   lat: 9.0320,   lon: 38.7469,   color: '#f472b6', group: 'world', featured: false, priority: 2 },
+  { id: 'kinshasa',    name: '金沙萨',       en: 'Kinshasa',      lat: -4.4419,  lon: 15.2663,   color: '#a78bfa', group: 'world', featured: false, priority: 2 },
+  { id: 'johannesburg',name: '约翰内斯堡',   en: 'Johannesburg',  lat: -26.2041, lon: 28.0473,   color: '#fb7185', group: 'world', featured: false, priority: 1 },
+  { id: 'capetown',    name: '开普敦',       en: 'Cape Town',     lat: -33.9249, lon: 18.4241,   color: '#38bdf8', group: 'world', featured: false, priority: 1 },
+
+  // 拉丁美洲核心城市
+  { id: 'saopaulo',    name: '圣保罗',       en: 'São Paulo',     lat: -23.5505, lon: -46.6333,  color: '#4ade80', group: 'world', featured: false, priority: 1 },
+  { id: 'buenosaires', name: '布宜诺斯艾利斯',en:'Buenos Aires',  lat: -34.6037, lon: -58.3816,  color: '#60a5fa', group: 'world', featured: false, priority: 1 },
+  { id: 'lima',        name: '利马',         en: 'Lima',          lat: -12.0464, lon: -77.0428,  color: '#fbbf24', group: 'world', featured: false, priority: 1 },
+  { id: 'bogota',      name: '波哥大',       en: 'Bogotá',        lat: 4.7110,   lon: -74.0721,  color: '#f472b6', group: 'world', featured: false, priority: 1 },
+  { id: 'santiago',    name: '圣地亚哥',     en: 'Santiago',      lat: -33.4489, lon: -70.6693,  color: '#c084fc', group: 'world', featured: false, priority: 2 },
+  { id: 'mexicocity',  name: '墨西哥城',     en: 'Mexico City',   lat: 19.4326,  lon: -99.1332,  color: '#fb923c', group: 'world', featured: false, priority: 1 },
 
   // 中国省会 / 直辖市 / 特别行政区
   { id: 'harbin',    name: '哈尔滨',   en: 'Harbin',      lat: 45.8038,  lon: 126.5350, color: '#60a5fa', group: 'china', featured: false, priority: 1 },
