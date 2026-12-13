@@ -958,48 +958,54 @@ function drawGlobeView(ctx, w, h, solar) {
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.stroke();
 
-  // North & South Pole axis markers (N / S) outside the Earth sphere
+  // North & South Pole axis markers (N / S) with true 3D perspective foreshortening
   const np = rotateToCamera(latLonToVec3(90, 0), effCamLon, effCamLat);
   const sp = rotateToCamera(latLonToVec3(-90, 0), effCamLon, effCamLat);
-  const axisLen = Math.hypot(np.x, np.y);
-  if (axisLen > 0.05) {
-    const ux = np.x / axisLen;
-    const uy = -np.y / axisLen; // screen Y is inverted
-    const innerR = R * 1.01;
-    const outerR = R * 1.16;
-    const labelR = R * 1.24;
+  const nx = np.x;
+  const ny = -np.y;
+  const sx = sp.x;
+  const sy = -sp.y;
 
-    ctx.save();
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([4, 3]);
+  ctx.save();
+  ctx.lineWidth = 1.2;
+  ctx.font = '700 12px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
 
-    // North axis stub
-    ctx.beginPath();
-    ctx.moveTo(cx + ux * innerR, cy + uy * innerR);
-    ctx.lineTo(cx + ux * outerR, cy + uy * outerR);
-    ctx.stroke();
-
-    // South axis stub
-    ctx.beginPath();
-    ctx.moveTo(cx - ux * innerR, cy - uy * innerR);
-    ctx.lineTo(cx - ux * outerR, cy - uy * outerR);
-    ctx.stroke();
-
-    ctx.setLineDash([]);
-    ctx.font = '700 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // N label
+  // Draw North Pole axis & label (visible when facing front or extending outside limb)
+  ctx.strokeStyle = np.z >= 0 ? 'rgba(125, 211, 252, 0.7)' : 'rgba(125, 211, 252, 0.32)';
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.moveTo(cx + nx * R, cy + ny * R);
+  ctx.lineTo(cx + nx * R * 1.18, cy + ny * R * 1.18);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (np.z >= -0.05) {
     ctx.fillStyle = '#7dd3fc';
-    ctx.fillText('N 北极', cx + ux * labelR, cy + uy * labelR);
-
-    // S label
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillText('S 南极', cx - ux * labelR, cy - uy * labelR);
-    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(cx + nx * R, cy + ny * R, 3.2, 0, Math.PI * 2);
+    ctx.fill();
   }
+  ctx.fillStyle = np.z >= 0 ? '#7dd3fc' : 'rgba(125, 211, 252, 0.55)';
+  ctx.fillText('N 北极', cx + nx * R * 1.26, cy + ny * R * 1.26);
+
+  // Draw South Pole axis & label
+  ctx.strokeStyle = sp.z >= 0 ? 'rgba(203, 213, 225, 0.7)' : 'rgba(203, 213, 225, 0.32)';
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.moveTo(cx + sx * R, cy + sy * R);
+  ctx.lineTo(cx + sx * R * 1.18, cy + sy * R * 1.18);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (sp.z >= -0.05) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(cx + sx * R, cy + sy * R, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = sp.z >= 0 ? '#cbd5e1' : 'rgba(203, 213, 225, 0.55)';
+  ctx.fillText('S 南极', cx + sx * R * 1.26, cy + sy * R * 1.26);
+  ctx.restore();
 
   // Moon orbiting Earth (front half drawn over Earth so it passes in front of the globe)
   drawMoonLayer(ctx, cx, cy, R, moonAngle, sunX, sunY, 'front');
