@@ -188,6 +188,25 @@ function rotateToCamera(v, camLonDeg, camLatDeg) {
   return { x: x2, y: y2, z: z2 };
 }
 
+// Continent color palette (index corresponds to WORLD_POLYGONS in geo.js)
+const CONTINENT_STYLES = [
+  { fill: '#228b68', stroke: 'rgba(110, 231, 183, 0.55)' }, // Eurasia
+  { fill: '#2dd4bf', stroke: 'rgba(153, 246, 228, 0.55)' }, // Japan
+  { fill: '#34d399', stroke: 'rgba(167, 243, 208, 0.55)' }, // Taiwan
+  { fill: '#10b981', stroke: 'rgba(110, 231, 183, 0.5)' },  // Sumatra
+  { fill: '#10b981', stroke: 'rgba(110, 231, 183, 0.5)' },  // Java
+  { fill: '#10b981', stroke: 'rgba(110, 231, 183, 0.5)' },  // Borneo
+  { fill: '#14b8a6', stroke: 'rgba(153, 246, 228, 0.5)' },  // Philippines
+  { fill: '#34d399', stroke: 'rgba(167, 243, 208, 0.55)' }, // UK
+  { fill: '#c28538', stroke: 'rgba(253, 224, 71, 0.45)' },  // Africa
+  { fill: '#b47832', stroke: 'rgba(253, 224, 71, 0.4)' },   // Madagascar
+  { fill: '#c96a3a', stroke: 'rgba(253, 186, 116, 0.5)' },  // Australia
+  { fill: '#22c55e', stroke: 'rgba(134, 239, 172, 0.5)' },  // New Zealand
+  { fill: '#2f9e66', stroke: 'rgba(134, 239, 172, 0.5)' },  // North America
+  { fill: '#7dd3fc', stroke: 'rgba(224, 242, 254, 0.65)' }, // Greenland
+  { fill: '#16a34a', stroke: 'rgba(134, 239, 172, 0.5)' }   // South America
+];
+
 function drawGlobeView(ctx, w, h, solar) {
   ctx.clearRect(0, 0, w, h);
 
@@ -322,8 +341,9 @@ function drawGlobeView(ctx, w, h, solar) {
     ctx.stroke();
   }
 
-  // Continents
-  for (const poly of WORLD_POLYGONS) {
+  // Continents with rich natural regional colors
+  WORLD_POLYGONS.forEach((poly, idx) => {
+    const style = CONTINENT_STYLES[idx] || CONTINENT_STYLES[0];
     ctx.beginPath();
     let hasVisible = false;
     let started = false;
@@ -341,13 +361,13 @@ function drawGlobeView(ctx, w, h, solar) {
       }
     }
     if (hasVisible) {
-      ctx.fillStyle = '#25634d';
-      ctx.strokeStyle = 'rgba(134, 239, 172, 0.35)';
-      ctx.lineWidth = 1;
+      ctx.fillStyle = style.fill;
+      ctx.strokeStyle = style.stroke;
+      ctx.lineWidth = 1.1;
       ctx.fill();
       ctx.stroke();
     }
-  }
+  });
 
   // Per-pixel / coarse-grid real-time Day/Night Terminator & Twilight Shading overlay
   // Clip iteration bounds to canvas viewport so zooming in stays fast & 60fps
@@ -379,10 +399,13 @@ function drawGlobeView(ctx, w, h, solar) {
         ctx.fillStyle = `rgba(3, 8, 22, ${darkAlpha.toFixed(2)})`;
         ctx.fillRect(px, py, step, step);
 
-        // Warm sunset glow peaking around dot = -0.02
-        const glow = Math.exp(-Math.pow((dot + 0.02) / 0.065, 2));
-        if (glow > 0.08) {
-          ctx.fillStyle = `rgba(249, 115, 22, ${(glow * 0.42).toFixed(2)})`;
+        // Warm sunset glow (magenta-orange-gold) peaking around dot = -0.02
+        const glow = Math.exp(-Math.pow((dot + 0.02) / 0.075, 2));
+        if (glow > 0.06) {
+          const rCol = dot < -0.04 ? 236 : 249;
+          const gCol = dot < -0.04 ? 72 : 115;
+          const bCol = dot < -0.04 ? 153 : 22;
+          ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${(glow * 0.48).toFixed(2)})`;
           ctx.fillRect(px, py, step, step);
         }
       } else if (dot > 0.75) {
@@ -438,9 +461,21 @@ function drawGlobeView(ctx, w, h, solar) {
       ctx.stroke();
     }
 
+    // Nighttime city light glow
+    if (elev < -4) {
+      const glowR = isSel ? 12 : city.priority === 1 ? 8 : 5;
+      const ng = ctx.createRadialGradient(px, py, 1, px, py, glowR);
+      ng.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+      ng.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = ng;
+      ctx.beginPath();
+      ctx.arc(px, py, glowR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     // City dot
     const dotR = isSel ? 4.5 : city.priority === 1 ? 3.5 : 2.6;
-    ctx.fillStyle = elev > 0 ? city.color : '#fde68a';
+    ctx.fillStyle = city.color;
     ctx.beginPath();
     ctx.arc(px, py, dotR, 0, Math.PI * 2);
     ctx.fill();
@@ -467,7 +502,7 @@ function drawGlobeView(ctx, w, h, solar) {
 
     ctx.fillStyle = 'rgba(4, 8, 18, 0.78)';
     ctx.fillRect(box.x1, box.y1, tw + 6, 14);
-    ctx.fillStyle = isSel ? '#fef08a' : '#eef3ff';
+    ctx.fillStyle = isSel ? '#fef08a' : city.color;
     ctx.fillText(label, lx, ly);
   }
 
@@ -517,8 +552,9 @@ function drawMapView(ctx, w, h, solar) {
     ctx.stroke();
   }
 
-  // Continents
-  for (const poly of WORLD_POLYGONS) {
+  // Continents on 2D map with rich regional colors
+  WORLD_POLYGONS.forEach((poly, idx) => {
+    const style = CONTINENT_STYLES[idx] || CONTINENT_STYLES[0];
     ctx.beginPath();
     poly.forEach(([lon, lat], i) => {
       const x = lonToX(lon);
@@ -527,12 +563,12 @@ function drawMapView(ctx, w, h, solar) {
       else ctx.lineTo(x, y);
     });
     ctx.closePath();
-    ctx.fillStyle = '#25634d';
-    ctx.strokeStyle = 'rgba(134, 239, 172, 0.35)';
+    ctx.fillStyle = style.fill;
+    ctx.strokeStyle = style.stroke;
     ctx.lineWidth = 1;
     ctx.fill();
     ctx.stroke();
-  }
+  });
 
   // Day/Night Terminator shading
   const stepX = 5;
