@@ -1713,8 +1713,7 @@ function bindEvents() {
   // Zoom controls (works for both 3D Globe and 3D Helix Galactic scale)
   const setZoom = z => {
     if (state.helixMode) {
-      state.helixZoom = Math.max(0.08, Math.min(2.6, z));
-      zoomLabelEl.textContent = `${state.helixZoom.toFixed(2)}×`;
+      state.helixZoom = Math.max(5e-9, Math.min(6, z));
     } else {
       state.camZoom = Math.max(0.7, Math.min(3.8, z));
       zoomLabelEl.textContent = `${state.camZoom.toFixed(1)}×`;
@@ -1728,8 +1727,8 @@ function bindEvents() {
     setZoom((state.helixMode ? state.helixZoom : state.camZoom) / 1.25));
   document.getElementById('zoomResetBtn').addEventListener('click', () => {
     if (state.helixMode) {
-      state.helixYaw = -0.42;
-      state.helixPitch = 0.28;
+      state.helixYaw = -0.75;
+      state.helixPitch = 0.32;
       setZoom(1.0);
     } else {
       state.camLon = 105;
@@ -1741,7 +1740,8 @@ function bindEvents() {
   simCanvas.addEventListener('wheel', e => {
     if (!state.helixMode && state.viewMode !== 'globe') return;
     e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
+    const step = state.helixMode ? 1.3 : 1.14;
+    const factor = e.deltaY < 0 ? step : 1 / step;
     if (state.helixMode) {
       setZoom(state.helixZoom * factor);
     } else {
