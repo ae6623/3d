@@ -6,6 +6,8 @@ const state = {
   isPlaying: true,
   speed: 1, // 1x = 12 simulated minutes per real second
   viewMode: 'globe', // 'globe' | 'map'
+  refFrame: 'sun-fixed', // 'sun-fixed' (默认太阳不动地球动) | 'earth-fixed' (地球不动太阳动)
+  orbitTime: 0.6, // continuous orbital angle driver
   selectedCityId: 'beijing',
   activeTab: 'featured', // 'featured' | 'china' | 'world'
   // Globe camera center (default centered on Asia: Beijing, Urumqi, Singapore all in view)
@@ -46,6 +48,16 @@ const cityCardsEl = document.getElementById('cityCards');
 const canvasHintEl = document.getElementById('canvasHint');
 const zoomControlsEl = document.getElementById('zoomControls');
 const zoomLabelEl = document.getElementById('zoomLabel');
+const frameToggleBtn = document.getElementById('frameToggleBtn');
+
+// Solar system planets (excluding Earth, which is rendered as the interactive 3D globe)
+const PLANETS = [
+  { name: '水星', r: 4.5, orbit: 0.19, speed: 2.6,  phase: 0.4, color: '#cbd5e1', shade: '#64748b' },
+  { name: '金星', r: 7.0, orbit: 0.30, speed: 1.55, phase: 2.1, color: '#fde047', shade: '#ca8a04' },
+  { name: '火星', r: 6.2, orbit: 0.68, speed: 0.62, phase: 4.3, color: '#f97316', shade: '#9a3412' },
+  { name: '木星', r: 12.5,orbit: 0.83, speed: 0.34, phase: 1.2, color: '#fdba74', shade: '#c2410c', stripes: true },
+  { name: '土星', r: 10.5,orbit: 0.96, speed: 0.22, phase: 5.1, color: '#fcd34d', shade: '#a16207', ring: true }
+];
 
 function getTabCities() {
   if (state.activeTab === 'featured') return CITIES.filter(c => c.featured);
@@ -207,12 +219,136 @@ const CONTINENT_STYLES = [
   { fill: '#16a34a', stroke: 'rgba(134, 239, 172, 0.5)' }   // South America
 ];
 
+function drawSunOrb(ctx, x, y, radius) {
+  const glow = ctx.createRadialGradient(x, y, 2, x, y, radius * 3.4);
+  glow.addColorStop(0, 'rgba(255, 251, 200, 1)');
+  glow.addColorStop(0.25, 'rgba(251, 191, 36, 0.72)');
+  glow.addColorStop(0.6, 'rgba(249, 115, 22, 0.22)');
+  glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 3.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  const core = ctx.createRadialGradient(x - radius * 0.2, y - radius * 0.2, 2, x, y, radius);
+  core.addColorStop(0, '#fffbeb');
+  core.addColorStop(0.65, '#fde047');
+  core.addColorStop(1, '#f59e0b');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(254, 243, 199, 0.92)';
+  ctx.font = '700 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('太阳', x, y + radius + 15);
+}
+
+function drawOrbitEllipse(ctx, cx, cy, rx, ry, color = 'rgba(148, 163, 184, 0.16)', dashed = false) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  if (dashed) ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPlanetBody(ctx, x, y, p, sunX, sunY) {
+  // Saturn ring (back half)
+  if (p.ring) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.32);
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.r * 2.15, p.r * 0.62, 0, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Light direction from sun
+  const dx = sunX - x;
+  const dy = sunY - y;
+  const d = Math.hypot(dx, dy) || 1;
+  const gx = x + (dx / d) * p.r * 0.45;
+  const gy = y + (dy / d) * p.r * 0.45;
+
+  const grad = ctx.createRadialGradient(gx, gy, p.r * 0.12, x, y, p.r);
+  grad.addColorStop(0, p.color);
+  grad.addColorStop(1, p.shade);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(x, y, p.r, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Jupiter atmospheric bands
+  if (p.stripes) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, p.r, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(154, 52, 18, 0.35)';
+    ctx.fillRect(x - p.r, y - p.r * 0.45, p.r * 2, p.r * 0.25);
+    ctx.fillRect(x - p.r, y + p.r * 0.15, p.r * 2, p.r * 0.22);
+    ctx.restore();
+  }
+
+  // Saturn ring (front half)
+  if (p.ring) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.32);
+    ctx.strokeStyle = 'rgba(253, 230, 138, 0.8)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.r * 2.15, p.r * 0.62, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
+  ctx.font = '600 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(p.name, x, y + p.r + 12);
+}
+
+function drawMoon(ctx, ex, ey, earthR, moonAngle, sunX, sunY) {
+  const orbitRx = earthR * 1.48;
+  const orbitRy = earthR * 0.52;
+  drawOrbitEllipse(ctx, ex, ey, orbitRx, orbitRy, 'rgba(203, 213, 225, 0.22)', true);
+
+  const mx = ex + Math.cos(moonAngle) * orbitRx;
+  const my = ey + Math.sin(moonAngle) * orbitRy;
+  const mr = Math.max(4.5, Math.min(8.5, earthR * 0.08));
+
+  const dx = sunX - mx;
+  const dy = sunY - my;
+  const d = Math.hypot(dx, dy) || 1;
+  const grad = ctx.createRadialGradient(mx + (dx / d) * mr * 0.4, my + (dy / d) * mr * 0.4, 1, mx, my, mr);
+  grad.addColorStop(0, '#f8fafc');
+  grad.addColorStop(0.6, '#cbd5e1');
+  grad.addColorStop(1, '#334155');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(mx, my, mr, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('月球', mx, my + mr + 11);
+}
+
 function drawGlobeView(ctx, w, h, solar) {
   ctx.clearRect(0, 0, w, h);
 
   // Deep space background
-  const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
-  bg.addColorStop(0, '#0d1933');
+  const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+  bg.addColorStop(0, '#0f1c38');
   bg.addColorStop(1, '#040812');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
@@ -225,21 +361,86 @@ function drawGlobeView(ctx, w, h, solar) {
     ctx.fill();
   }
 
-  // Sun vector in world space -> camera space
+  // Earth self-rotation: Earth rotates 360° per 1440 BJT minutes + user drag offset
+  // At default 17:30 (1050 min), offset is 0 so Asia starts facing front
+  const spinDeg = ((state.bjtMinutes - 1050) / 1440) * 360;
+  const effCamLon = ((state.camLon - spinDeg + 540) % 360) - 180;
+  const effCamLat = state.camLat;
+
+  // Sun vector in world space -> camera space (astronomically accurate day/night)
   const sunWorld = latLonToVec3(solar.subsolarLat, solar.subsolarLon);
-  const sunCam = rotateToCamera(sunWorld, state.camLon, state.camLat);
+  const sunCam = rotateToCamera(sunWorld, effCamLon, effCamLat);
 
-  // Globe center & radius (scaled by camZoom)
-  const cx = w * 0.5;
-  const cy = h * 0.5;
-  const baseR = Math.min(w, h) * 0.37;
-  const R = baseR * state.camZoom;
+  const minDim = Math.min(w, h);
+  const maxOrbitRx = w * 0.44;
+  const maxOrbitRy = h * 0.40;
+  const earthOrbitRx = maxOrbitRx * 0.50;
+  const earthOrbitRy = maxOrbitRy * 0.50;
 
-  // Draw Sun indicator orb in space (projected direction from Earth)
-  const sunDirLen = Math.hypot(sunCam.x, sunCam.y) || 1;
-  const sunDist = Math.min(R * 1.48, Math.min(w, h) * 0.44);
-  const sunX = cx + (sunCam.x / sunDirLen) * Math.min(sunDist, w * 0.44);
-  const sunY = cy - (sunCam.y / sunDirLen) * Math.min(sunDist, h * 0.42);
+  let sunX, sunY, cx, cy, R;
+
+  if (state.refFrame === 'sun-fixed') {
+    // 默认模式：太阳不动在中心，地球与其他行星绕太阳公转
+    const baseSunX = w * 0.5;
+    const baseSunY = h * 0.5;
+    const earthAngle = state.orbitTime * 0.42;
+    const rawEx = baseSunX + Math.cos(earthAngle) * earthOrbitRx;
+    const rawEy = baseSunY + Math.sin(earthAngle) * earthOrbitRy;
+
+    // When user zooms in (camZoom > 1), smoothly center camera on Earth so cities are easy to inspect
+    const focusT = Math.max(0, Math.min(1, (state.camZoom - 1.0) / 0.8));
+    const shiftX = (w * 0.5 - rawEx) * focusT;
+    const shiftY = (h * 0.5 - rawEy) * focusT;
+
+    sunX = baseSunX + shiftX;
+    sunY = baseSunY + shiftY;
+    cx = rawEx + shiftX;
+    cy = rawEy + shiftY;
+    R = minDim * 0.19 * state.camZoom;
+
+    // Draw planetary orbits around fixed Sun
+    for (const p of PLANETS) {
+      drawOrbitEllipse(ctx, sunX, sunY, maxOrbitRx * p.orbit, maxOrbitRy * p.orbit);
+    }
+    drawOrbitEllipse(ctx, sunX, sunY, earthOrbitRx, earthOrbitRy, 'rgba(56, 189, 248, 0.32)');
+
+    // Draw Sun
+    drawSunOrb(ctx, sunX, sunY, 22);
+
+    // Draw other planets orbiting fixed Sun
+    for (const p of PLANETS) {
+      const a = state.orbitTime * p.speed + p.phase;
+      const px = sunX + Math.cos(a) * maxOrbitRx * p.orbit;
+      const py = sunY + Math.sin(a) * maxOrbitRy * p.orbit;
+      drawPlanetBody(ctx, px, py, p, sunX, sunY);
+    }
+  } else {
+    // 切换模式：地球不动在中心，太阳、月球及其他行星跟着动
+    cx = w * 0.5;
+    cy = h * 0.5;
+    R = minDim * 0.25 * state.camZoom;
+
+    const sunAngle = state.orbitTime * 0.42 + Math.PI;
+    sunX = cx + Math.cos(sunAngle) * earthOrbitRx * 1.15;
+    sunY = cy + Math.sin(sunAngle) * earthOrbitRy * 1.15;
+
+    // Draw Sun's apparent orbit around Earth
+    drawOrbitEllipse(ctx, cx, cy, earthOrbitRx * 1.15, earthOrbitRy * 1.15, 'rgba(251, 191, 36, 0.26)', true);
+
+    // Draw other planets following the moving Sun (Tychonic / geocentric motion)
+    for (const p of PLANETS) {
+      const prx = maxOrbitRx * p.orbit * 0.52;
+      const pry = maxOrbitRy * p.orbit * 0.52;
+      drawOrbitEllipse(ctx, sunX, sunY, prx, pry, 'rgba(148, 163, 184, 0.11)');
+      const a = state.orbitTime * p.speed + p.phase;
+      const px = sunX + Math.cos(a) * prx;
+      const py = sunY + Math.sin(a) * pry;
+      drawPlanetBody(ctx, px, py, p, sunX, sunY);
+    }
+
+    // Draw moving Sun
+    drawSunOrb(ctx, sunX, sunY, 20);
+  }
 
   // Sunlight rays from Sun toward Earth
   ctx.save();
@@ -248,39 +449,22 @@ function drawGlobeView(ctx, w, h, solar) {
   rayGrad.addColorStop(0.65, 'rgba(251, 191, 36, 0.06)');
   rayGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
   ctx.strokeStyle = rayGrad;
-  ctx.lineWidth = 1.5;
-  const perpX = -(cy - sunY) / (Math.hypot(cx - sunX, cy - sunY) || 1);
-  const perpY = (cx - sunX) / (Math.hypot(cx - sunX, cy - sunY) || 1);
+  ctx.lineWidth = 1.4;
+  const distSE = Math.hypot(cx - sunX, cy - sunY) || 1;
+  const perpX = -(cy - sunY) / distSE;
+  const perpY = (cx - sunX) / distSE;
   for (let i = -3; i <= 3; i++) {
     const off = i * (R * 0.24);
     ctx.beginPath();
-    ctx.moveTo(sunX + perpX * off * 0.35, sunY + perpY * off * 0.35);
+    ctx.moveTo(sunX + perpX * off * 0.3, sunY + perpY * off * 0.3);
     ctx.lineTo(cx + perpX * off, cy + perpY * off);
     ctx.stroke();
   }
   ctx.restore();
 
-  // Draw the Sun orb (behind or in front feel via opacity/size)
-  const sunRadius = sunCam.z > 0 ? 22 : 16;
-  const sunGlow = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, sunRadius * 3.4);
-  sunGlow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-  sunGlow.addColorStop(0.25, 'rgba(251, 191, 36, 0.65)');
-  sunGlow.addColorStop(0.6, 'rgba(249, 115, 22, 0.18)');
-  sunGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
-  ctx.fillStyle = sunGlow;
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, sunRadius * 3.4, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#fef08a';
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, sunRadius * 0.62, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(254, 243, 199, 0.9)';
-  ctx.font = '600 11px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('太阳方向', sunX, sunY + sunRadius + 14);
+  // Moon orbiting Earth
+  const moonAngle = state.orbitTime * 2.6;
+  drawMoon(ctx, cx, cy, R, moonAngle, sunX, sunY);
 
   // Atmosphere outer halo
   const atmo = ctx.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.12);
@@ -312,7 +496,7 @@ function drawGlobeView(ctx, w, h, solar) {
     ctx.beginPath();
     let started = false;
     for (let lon = -180; lon <= 180; lon += 6) {
-      const p = rotateToCamera(latLonToVec3(lat, lon), state.camLon, state.camLat);
+      const p = rotateToCamera(latLonToVec3(lat, lon), effCamLon, effCamLat);
       if (p.z > 0) {
         const px = cx + p.x * R;
         const py = cy - p.y * R;
@@ -328,7 +512,7 @@ function drawGlobeView(ctx, w, h, solar) {
     ctx.beginPath();
     let started = false;
     for (let lat = -84; lat <= 84; lat += 6) {
-      const p = rotateToCamera(latLonToVec3(lat, lon), state.camLon, state.camLat);
+      const p = rotateToCamera(latLonToVec3(lat, lon), effCamLon, effCamLat);
       if (p.z > 0) {
         const px = cx + p.x * R;
         const py = cy - p.y * R;
@@ -349,7 +533,7 @@ function drawGlobeView(ctx, w, h, solar) {
     let started = false;
     for (let i = 0; i < poly.length; i++) {
       const [lon, lat] = poly[i];
-      const p = rotateToCamera(latLonToVec3(lat, lon), state.camLon, state.camLat);
+      const p = rotateToCamera(latLonToVec3(lat, lon), effCamLon, effCamLat);
       if (p.z > -0.05) {
         hasVisible = true;
         const px = cx + p.x * R;
@@ -442,7 +626,7 @@ function drawGlobeView(ctx, w, h, solar) {
   });
 
   for (const city of sortedCities) {
-    const p = rotateToCamera(latLonToVec3(city.lat, city.lon), state.camLon, state.camLat);
+    const p = rotateToCamera(latLonToVec3(city.lat, city.lon), effCamLon, effCamLat);
     if (p.z <= 0) continue;
 
     const px = cx + p.x * R;
@@ -847,6 +1031,15 @@ function bindEvents() {
     });
   });
 
+  // Reference frame toggle (太阳不动地球动 <-> 地球不动太阳动)
+  frameToggleBtn.addEventListener('click', () => {
+    state.refFrame = state.refFrame === 'sun-fixed' ? 'earth-fixed' : 'sun-fixed';
+    const isEarthFixed = state.refFrame === 'earth-fixed';
+    frameToggleBtn.classList.toggle('earth-fixed', isEarthFixed);
+    frameToggleBtn.textContent = isEarthFixed ? '🌍 地球不动 · 太阳动' : '☀ 太阳不动 · 地球动';
+    renderAll();
+  });
+
   // Sidebar city category tabs
   document.querySelectorAll('.city-tab').forEach(tab => {
     tab.addEventListener('click', () => {
@@ -931,6 +1124,7 @@ function loop(ts) {
   if (state.isPlaying && !state.isDragging) {
     // 1x = 24 simulated minutes per second (full day in 60s)
     state.bjtMinutes = (state.bjtMinutes + dt * 24 * state.speed) % 1440;
+    state.orbitTime += dt * 0.45 * state.speed;
     renderAll();
   }
   requestAnimationFrame(loop);
