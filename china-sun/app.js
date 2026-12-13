@@ -927,6 +927,49 @@ function drawGlobeView(ctx, w, h, solar) {
   ctx.beginPath();
   ctx.arc(cx, cy, R, 0, Math.PI * 2);
   ctx.stroke();
+
+  // North & South Pole axis markers (N / S) outside the Earth sphere
+  const np = rotateToCamera(latLonToVec3(90, 0), effCamLon, effCamLat);
+  const sp = rotateToCamera(latLonToVec3(-90, 0), effCamLon, effCamLat);
+  const axisLen = Math.hypot(np.x, np.y);
+  if (axisLen > 0.05) {
+    const ux = np.x / axisLen;
+    const uy = -np.y / axisLen; // screen Y is inverted
+    const innerR = R * 1.01;
+    const outerR = R * 1.16;
+    const labelR = R * 1.24;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 3]);
+
+    // North axis stub
+    ctx.beginPath();
+    ctx.moveTo(cx + ux * innerR, cy + uy * innerR);
+    ctx.lineTo(cx + ux * outerR, cy + uy * outerR);
+    ctx.stroke();
+
+    // South axis stub
+    ctx.beginPath();
+    ctx.moveTo(cx - ux * innerR, cy - uy * innerR);
+    ctx.lineTo(cx - ux * outerR, cy - uy * outerR);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.font = '700 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // N label
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText('N 北极', cx + ux * labelR, cy + uy * labelR);
+
+    // S label
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText('S 南极', cx - ux * labelR, cy - uy * labelR);
+    ctx.restore();
+  }
 }
 
 // ============================================================
