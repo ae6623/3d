@@ -1336,6 +1336,32 @@ function drawComparisonChart() {
 // ============================================================
 // 3D HELICAL SOLAR SYSTEM VORTEX MODE (太阳带着各位行星螺旋前进)
 // ============================================================
+// Pre-generated Milky Way spiral-arm stars for Galactic zoom-out in Helix 3D mode
+const GALAXY_STARS = (() => {
+  const pts = [];
+  const arms = 4;
+  const total = 520;
+  for (let i = 0; i < total; i++) {
+    const arm = i % arms;
+    const t = Math.pow(Math.random(), 0.78); // 0 (center) -> 1 (rim)
+    const r = 140 + t * 2200;
+    const armAngle = (arm / arms) * Math.PI * 2 + t * 3.4;
+    const scatter = (Math.random() - 0.5) * (0.45 + t * 0.55);
+    const ang = armAngle + scatter;
+    const yOff = (Math.random() - 0.5) * (1 - t * 0.65) * 140;
+    const colors = ['#e0f2fe', '#c4b5fd', '#fde68a', '#93c5fd', '#f9a8d4'];
+    pts.push({
+      x: Math.cos(ang) * r,
+      y: yOff,
+      z: Math.sin(ang) * r,
+      size: Math.random() * 1.9 + 0.7,
+      alpha: (1 - t * 0.45) * (0.35 + Math.random() * 0.55),
+      color: t < 0.16 ? '#fef08a' : colors[i % colors.length]
+    });
+  }
+  return pts;
+})();
+
 function drawHelixView(ctx, w, h) {
   ctx.clearRect(0, 0, w, h);
 
@@ -1383,6 +1409,72 @@ function drawHelixView(ctx, w, h) {
       z: z2,
       scale: depth * scaleBase
     };
+  }
+
+  // Milky Way Galaxy layer: fades in smoothly when zooming out (helixZoom < 0.75)
+  const galaxyAlpha = Math.max(0, Math.min(1, (0.75 - state.helixZoom) / 0.45));
+  if (galaxyAlpha > 0.02) {
+    // Galactic Center sits at (-900, 0, -1100) relative to Solar System so Sun orbits at ~26,000 ly
+    const gcX = -750;
+    const gcY = -40;
+    const gcZ = -1150;
+    const gcPt = project3D(gcX, gcY, gcZ);
+
+    ctx.save();
+    ctx.globalAlpha = galaxyAlpha;
+
+    // Galactic Core glow
+    const coreR = Math.max(22, 190 * gcPt.scale);
+    const coreGrad = ctx.createRadialGradient(gcPt.x, gcPt.y, 2, gcPt.x, gcPt.y, coreR);
+    coreGrad.addColorStop(0, 'rgba(255, 251, 220, 0.95)');
+    coreGrad.addColorStop(0.28, 'rgba(253, 224, 71, 0.55)');
+    coreGrad.addColorStop(0.65, 'rgba(168, 85, 247, 0.18)');
+    coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath();
+    ctx.arc(gcPt.x, gcPt.y, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Solar System's galactic orbit ring around the Galactic Center
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    const orbitR = Math.hypot(gcX, gcZ);
+    for (let i = 0; i <= 72; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      const op = project3D(gcX + Math.cos(a) * orbitR, gcY, gcZ + Math.sin(a) * orbitR);
+      if (i === 0) ctx.moveTo(op.x, op.y);
+      else ctx.lineTo(op.x, op.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Spiral arm stars
+    const galRot = state.orbitTime * 0.025;
+    const cosG = Math.cos(galRot);
+    const sinG = Math.sin(galRot);
+    for (const gs of GALAXY_STARS) {
+      const rx = gs.x * cosG - gs.z * sinG;
+      const rz = gs.x * sinG + gs.z * cosG;
+      const gp = project3D(gcX + rx, gcY + gs.y, gcZ + rz);
+      if (gp.x < -10 || gp.x > w + 10 || gp.y < -10 || gp.y > h + 10) continue;
+      ctx.fillStyle = gs.color;
+      ctx.globalAlpha = galaxyAlpha * gs.alpha;
+      ctx.beginPath();
+      ctx.arc(gp.x, gp.y, Math.max(0.8, gs.size * Math.min(1.5, gp.scale * 2.2)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.globalAlpha = galaxyAlpha;
+    ctx.fillStyle = '#fde68a';
+    ctx.font = '700 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('✦ 银河系中心 (银心)', gcPt.x, gcPt.y + Math.min(48, coreR * 0.45) + 14);
+    ctx.fillStyle = 'rgba(196, 181, 253, 0.85)';
+    ctx.font = '500 11px sans-serif';
+    ctx.fillText('猎户座旋臂 · 太阳系距银心约 2.6 万光年', sunPt.x, sunPt.y + 42);
+    ctx.restore();
   }
 
   // Sun head at x = +helixLen*0.42, tail at x = -helixLen*0.52
@@ -1600,9 +1692,10 @@ function bindEvents() {
     state.helixMode = !state.helixMode;
     helixToggleBtn.classList.toggle('active', state.helixMode);
     canvasHintEl.textContent = state.helixMode
-      ? '太阳系 3D 螺旋前进模式 · 太阳带领行星在银河系中螺旋穿行'
+      ? '太阳系 3D 螺旋前进 · 拖动360°旋转 · 缩小可进入银河系全景尺度'
       : '拖动旋转 · 滚轮缩放（放大可看全部中国省会与世界名城）';
-    zoomControlsEl.style.display = state.helixMode || state.viewMode !== 'globe' ? 'none' : 'inline-flex';
+    zoomControlsEl.style.display = !state.helixMode && state.viewMode !== 'globe' ? 'none' : 'inline-flex';
+    zoomLabelEl.textContent = `${(state.helixMode ? state.helixZoom : state.camZoom).toFixed(1)}×`;
     renderAll();
   });
 
@@ -1617,19 +1710,32 @@ function bindEvents() {
     });
   });
 
-  // Zoom controls
+  // Zoom controls (works for both 3D Globe and 3D Helix Galactic scale)
   const setZoom = z => {
-    state.camZoom = Math.max(0.7, Math.min(3.8, z));
-    zoomLabelEl.textContent = `${state.camZoom.toFixed(1)}×`;
+    if (state.helixMode) {
+      state.helixZoom = Math.max(0.08, Math.min(2.6, z));
+      zoomLabelEl.textContent = `${state.helixZoom.toFixed(2)}×`;
+    } else {
+      state.camZoom = Math.max(0.7, Math.min(3.8, z));
+      zoomLabelEl.textContent = `${state.camZoom.toFixed(1)}×`;
+    }
     renderAll();
   };
 
-  document.getElementById('zoomInBtn').addEventListener('click', () => setZoom(state.camZoom * 1.25));
-  document.getElementById('zoomOutBtn').addEventListener('click', () => setZoom(state.camZoom / 1.25));
+  document.getElementById('zoomInBtn').addEventListener('click', () =>
+    setZoom((state.helixMode ? state.helixZoom : state.camZoom) * 1.25));
+  document.getElementById('zoomOutBtn').addEventListener('click', () =>
+    setZoom((state.helixMode ? state.helixZoom : state.camZoom) / 1.25));
   document.getElementById('zoomResetBtn').addEventListener('click', () => {
-    state.camLon = 105;
-    state.camLat = 24;
-    setZoom(1.0);
+    if (state.helixMode) {
+      state.helixYaw = -0.42;
+      state.helixPitch = 0.28;
+      setZoom(1.0);
+    } else {
+      state.camLon = 105;
+      state.camLat = 24;
+      setZoom(1.0);
+    }
   });
 
   simCanvas.addEventListener('wheel', e => {
@@ -1637,8 +1743,7 @@ function bindEvents() {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
     if (state.helixMode) {
-      state.helixZoom = Math.max(0.45, Math.min(2.6, state.helixZoom * factor));
-      renderAll();
+      setZoom(state.helixZoom * factor);
     } else {
       setZoom(state.camZoom * factor);
     }
@@ -1685,8 +1790,7 @@ function bindEvents() {
       const dist = getPinchDist();
       const ratio = dist / pinchStartDist;
       if (state.helixMode) {
-        state.helixZoom = Math.max(0.45, Math.min(2.6, pinchStartZoom * ratio));
-        renderAll();
+        setZoom(pinchStartZoom * ratio);
       } else {
         setZoom(pinchStartZoom * ratio);
       }
