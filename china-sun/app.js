@@ -7,6 +7,9 @@ const state = {
   speed: 1, // 1x = 12 simulated minutes per real second
   viewMode: 'globe', // 'globe' | 'map'
   helixMode: false, // 太阳系3D螺旋前进模式（默认关闭）
+  helixYaw: -0.42,  // 螺旋3D水平旋转角
+  helixPitch: 0.28, // 螺旋3D俯仰角
+  helixZoom: 1.0,   // 螺旋3D缩放
   mapTheme: 'political', // 默认 'political' (图1政区质感) | 'cyber' (图2赛博紫粉) | 'satellite' (深空卫星)
   refFrame: 'earth-fixed', // 默认：'earth-fixed' (地球不动太阳动) | 'sun-fixed' (太阳不动地球动)
   orbitTime: 0.6, // continuous orbital angle driver
@@ -1355,61 +1358,69 @@ function drawHelixView(ctx, w, h) {
     ctx.fill();
   }
 
-  // Sun's forward trajectory axis: from bottom-left (tail) to top-right (Sun head)
-  const sunX = w * 0.78;
-  const sunY = h * 0.30;
-  const tailX = w * 0.06;
-  const tailY = h * 0.78;
-  const ax = sunX - tailX;
-  const ay = sunY - tailY;
-  const axisLen = Math.hypot(ax, ay) || 1;
-  // Forward unit vector (u) and perpendicular screen vector (v)
-  const ux = ax / axisLen;
-  const uy = ay / axisLen;
-  const vx = -uy;
-  const vy = ux;
+  // Real 3D projection with interactive Yaw + Pitch + Zoom
+  const cosY = Math.cos(state.helixYaw);
+  const sinY = Math.sin(state.helixYaw);
+  const cosP = Math.cos(state.helixPitch);
+  const sinP = Math.sin(state.helixPitch);
+  const fov = 900;
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  const scaleBase = Math.min(w, h) / 560 * state.helixZoom;
+  const helixLen = Math.min(w * 0.85, 760);
+
+  function project3D(x3, y3, z3) {
+    // Rotate around Y (yaw)
+    const x1 = x3 * cosY + z3 * sinY;
+    const z1 = -x3 * sinY + z3 * cosY;
+    // Rotate around X (pitch)
+    const y2 = y3 * cosP - z1 * sinP;
+    const z2 = y3 * sinP + z1 * cosP;
+    const depth = fov / Math.max(180, fov - z2);
+    return {
+      x: cx + x1 * scaleBase * depth,
+      y: cy - y2 * scaleBase * depth,
+      z: z2,
+      scale: depth * scaleBase
+    };
+  }
+
+  // Sun head at x = +helixLen*0.42, tail at x = -helixLen*0.52
+  const sunPt = project3D(helixLen * 0.42, 0, 0);
+  const tailPt = project3D(-helixLen * 0.52, 0, 0);
+  const sunX = sunPt.x;
+  const sunY = sunPt.y;
 
   // Draw glowing golden Sun trajectory wake
-  const wakeGrad = ctx.createLinearGradient(sunX, sunY, tailX, tailY);
-  wakeGrad.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
-  wakeGrad.addColorStop(0.35, 'rgba(251, 191, 36, 0.28)');
-  wakeGrad.addColorStop(1, 'rgba(249, 115, 22, 0.02)');
+  const wakeGrad = ctx.createLinearGradient(sunX, sunY, tailPt.x, tailPt.y);
+  wakeGrad.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
+  wakeGrad.addColorStop(0.35, 'rgba(251, 191, 36, 0.30)');
+  wakeGrad.addColorStop(1, 'rgba(249, 115, 22, 0.03)');
   ctx.save();
   ctx.strokeStyle = wakeGrad;
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 3 * Math.max(0.7, sunPt.scale);
   ctx.beginPath();
   ctx.moveTo(sunX, sunY);
-  ctx.lineTo(tailX, tailY);
+  ctx.lineTo(tailPt.x, tailPt.y);
   ctx.stroke();
   ctx.restore();
 
   const helixBodies = [
-    { name: '水星', r: 4.5, radius: 34,  speed: 4.8, phase: 0.4, color: '#cbd5e1', shade: '#64748b', trail: 'rgba(203, 213, 225, 0.45)', lag: 0.04 },
-    { name: '金星', r: 7.0, radius: 58,  speed: 3.1, phase: 2.0, color: '#fde047', shade: '#ca8a04', trail: 'rgba(253, 224, 71, 0.48)',  lag: 0.07 },
-    { name: '地球', r: 9.5, radius: 92,  speed: 2.2, phase: 3.6, color: '#38bdf8', shade: '#1d4ed8', trail: 'rgba(56, 189, 248, 0.72)',  lag: 0.11, isEarth: true },
-    { name: '火星', r: 6.5, radius: 124, speed: 1.55,phase: 5.0, color: '#fb923c', shade: '#9a3412', trail: 'rgba(249, 115, 22, 0.52)',  lag: 0.15 },
-    { name: '木星', r: 14,  radius: 170, speed: 0.95,phase: 1.1, color: '#fdba74', shade: '#c2410c', trail: 'rgba(251, 146, 60, 0.46)',  lag: 0.20, stripes: true },
-    { name: '土星', r: 11.5,radius: 215, speed: 0.68,phase: 4.4, color: '#fcd34d', shade: '#a16207', trail: 'rgba(252, 211, 77, 0.44)',  lag: 0.25, ring: true }
+    { name: '水星', r: 4.5, radius: 34,  speed: 4.8, phase: 0.4, color: '#cbd5e1', shade: '#64748b', trail: 'rgba(203, 213, 225, 0.45)', lag: 0.05 },
+    { name: '金星', r: 7.0, radius: 58,  speed: 3.1, phase: 2.0, color: '#fde047', shade: '#ca8a04', trail: 'rgba(253, 224, 71, 0.48)',  lag: 0.09 },
+    { name: '地球', r: 9.5, radius: 92,  speed: 2.2, phase: 3.6, color: '#38bdf8', shade: '#1d4ed8', trail: 'rgba(56, 189, 248, 0.75)',  lag: 0.13, isEarth: true },
+    { name: '火星', r: 6.5, radius: 124, speed: 1.55,phase: 5.0, color: '#fb923c', shade: '#9a3412', trail: 'rgba(249, 115, 22, 0.52)',  lag: 0.17 },
+    { name: '木星', r: 14,  radius: 170, speed: 0.95,phase: 1.1, color: '#fdba74', shade: '#c2410c', trail: 'rgba(251, 146, 60, 0.46)',  lag: 0.22, stripes: true },
+    { name: '土星', r: 11.5,radius: 215, speed: 0.68,phase: 4.4, color: '#fcd34d', shade: '#a16207', trail: 'rgba(252, 211, 77, 0.44)',  lag: 0.27, ring: true }
   ];
 
   const tNow = state.orbitTime * 1.4;
-  const maxRScale = Math.min(1, h / 560);
 
-  // Project a helical point at normalized distance s (0 = at Sun, 1 = far tail)
   function projectHelix(s, rad, angle) {
-    const persp = 1 - s * 0.42; // perspective foreshortening toward tail
-    const bx = sunX - ax * s;
-    const by = sunY - ay * s;
-    const rEff = rad * maxRScale * persp;
-    const z = Math.sin(angle); // -1 (behind) to +1 (front)
-    const offsetPerp = Math.cos(angle) * rEff;
-    const offsetFwd = z * rEff * 0.24; // 3D oblique depth tilt
-    return {
-      x: bx + vx * offsetPerp + ux * offsetFwd,
-      y: by + vy * offsetPerp + uy * offsetFwd,
-      z,
-      persp
-    };
+    const x3 = helixLen * (0.42 - s * 0.94);
+    const y3 = Math.cos(angle) * rad;
+    const z3 = Math.sin(angle) * rad;
+    return project3D(x3, y3, z3);
   }
 
   // 1. Draw glowing 3D spiral ribbon trails for each planet
@@ -1431,36 +1442,41 @@ function drawHelixView(ctx, w, h) {
     ctx.restore();
   }
 
-  // 2. Draw Sun leading the solar system at the front!
-  drawSunOrb(ctx, sunX, sunY, 34);
-  ctx.fillStyle = 'rgba(254, 243, 199, 0.72)';
-  ctx.font = '500 11px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('银河系前进方向 ↗ (约 220 km/s)', sunX - 28, sunY - 46);
-
-  // 3. Draw planets (depth-sorted by z so front planets overlap cleanly)
-  const planetDrawList = helixBodies.map(b => {
+  // 2. Depth-sort Sun + all planets by 3D z so front objects always overlap back ones
+  const drawItems = [
+    { kind: 'sun', pt: sunPt }
+  ];
+  for (const b of helixBodies) {
     const ang = tNow * b.speed + b.phase;
-    const pt = projectHelix(b.lag, b.radius, ang);
-    return { b, pt, ang };
-  }).sort((a, c) => a.pt.z - c.pt.z);
+    drawItems.push({ kind: 'planet', b, pt: projectHelix(b.lag, b.radius, ang), ang });
+  }
+  drawItems.sort((a, c) => a.pt.z - c.pt.z);
 
-  for (const { b, pt } of planetDrawList) {
-    const scaled = { ...b, r: b.r * (0.85 + pt.z * 0.2) * maxRScale };
-    drawPlanetBody(ctx, pt.x, pt.y, scaled, sunX, sunY);
+  for (const item of drawItems) {
+    if (item.kind === 'sun') {
+      const sr = Math.max(18, 32 * item.pt.scale);
+      drawSunOrb(ctx, sunX, sunY, sr);
+      ctx.fillStyle = 'rgba(254, 243, 199, 0.72)';
+      ctx.font = '500 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('拖动可 360° 旋转螺旋视角 · 约 220 km/s', sunX, sunY - sr - 14);
+    } else {
+      const { b, pt } = item;
+      const scaled = { ...b, r: Math.max(3, b.r * pt.scale) };
+      drawPlanetBody(ctx, pt.x, pt.y, scaled, sunX, sunY);
 
-    // Mini-helix Moon spiraling around Earth!
-    if (b.isEarth) {
-      const moonAng = tNow * 9.5;
-      const mx = pt.x + Math.cos(moonAng) * 20;
-      const my = pt.y + Math.sin(moonAng) * 14;
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath();
-      ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.font = '500 9px sans-serif';
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillText('月球', mx, my - 6);
+      if (b.isEarth) {
+        const moonAng = tNow * 9.5;
+        const mPt = project3D(
+          helixLen * (0.42 - b.lag * 0.94),
+          Math.cos(item.ang) * b.radius + Math.cos(moonAng) * 24,
+          Math.sin(item.ang) * b.radius + Math.sin(moonAng) * 24
+        );
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(mPt.x, mPt.y, Math.max(2.2, 3.4 * mPt.scale), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 }
@@ -1617,35 +1633,100 @@ function bindEvents() {
   });
 
   simCanvas.addEventListener('wheel', e => {
-    if (state.viewMode !== 'globe') return;
+    if (!state.helixMode && state.viewMode !== 'globe') return;
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.14 : 1 / 1.14;
-    setZoom(state.camZoom * factor);
+    if (state.helixMode) {
+      state.helixZoom = Math.max(0.45, Math.min(2.6, state.helixZoom * factor));
+      renderAll();
+    } else {
+      setZoom(state.camZoom * factor);
+    }
   }, { passive: false });
 
-  // Drag to rotate 3D globe
+  // Unified mouse + multi-touch pointer handler (drag to rotate 3D globe & 3D helix + 2-finger pinch zoom)
+  const activePointers = new Map();
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
+  let dragStartYaw = 0;
+  let dragStartPitch = 0;
+
+  function getPinchDist() {
+    const pts = Array.from(activePointers.values());
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
+
   simCanvas.addEventListener('pointerdown', e => {
-    if (state.viewMode !== 'globe') return;
-    state.isDragging = true;
-    state.dragStartX = e.clientX;
-    state.dragStartY = e.clientY;
-    state.dragStartLon = state.camLon;
-    state.dragStartLat = state.camLat;
+    if (!state.helixMode && state.viewMode !== 'globe') return;
     simCanvas.setPointerCapture(e.pointerId);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 1) {
+      state.isDragging = true;
+      state.dragStartX = e.clientX;
+      state.dragStartY = e.clientY;
+      state.dragStartLon = state.camLon;
+      state.dragStartLat = state.camLat;
+      dragStartYaw = state.helixYaw;
+      dragStartPitch = state.helixPitch;
+    } else if (activePointers.size === 2) {
+      state.isDragging = false;
+      pinchStartDist = getPinchDist();
+      pinchStartZoom = state.helixMode ? state.helixZoom : state.camZoom;
+    }
   });
 
   simCanvas.addEventListener('pointermove', e => {
-    if (!state.isDragging) return;
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointers.size === 2 && pinchStartDist > 0) {
+      const dist = getPinchDist();
+      const ratio = dist / pinchStartDist;
+      if (state.helixMode) {
+        state.helixZoom = Math.max(0.45, Math.min(2.6, pinchStartZoom * ratio));
+        renderAll();
+      } else {
+        setZoom(pinchStartZoom * ratio);
+      }
+      return;
+    }
+
+    if (!state.isDragging || activePointers.size !== 1) return;
     const dx = e.clientX - state.dragStartX;
     const dy = e.clientY - state.dragStartY;
-    const sens = 0.35 / state.camZoom;
-    state.camLon = ((state.dragStartLon - dx * sens + 540) % 360) - 180;
-    state.camLat = Math.max(-75, Math.min(75, state.dragStartLat + dy * sens));
-    renderAll();
+
+    if (state.helixMode) {
+      state.helixYaw = dragStartYaw + dx * 0.007;
+      state.helixPitch = Math.max(-1.45, Math.min(1.45, dragStartPitch + dy * 0.007));
+      renderAll();
+    } else {
+      const sens = 0.35 / state.camZoom;
+      state.camLon = ((state.dragStartLon - dx * sens + 540) % 360) - 180;
+      state.camLat = Math.max(-75, Math.min(75, state.dragStartLat + dy * sens));
+      renderAll();
+    }
   });
 
-  simCanvas.addEventListener('pointerup', () => { state.isDragging = false; });
-  simCanvas.addEventListener('pointercancel', () => { state.isDragging = false; });
+  const endPointer = e => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchStartDist = 0;
+    if (activePointers.size === 0) {
+      state.isDragging = false;
+    } else if (activePointers.size === 1) {
+      const [pt] = Array.from(activePointers.values());
+      state.isDragging = true;
+      state.dragStartX = pt.x;
+      state.dragStartY = pt.y;
+      state.dragStartLon = state.camLon;
+      state.dragStartLat = state.camLat;
+      dragStartYaw = state.helixYaw;
+      dragStartPitch = state.helixPitch;
+    }
+  };
+  simCanvas.addEventListener('pointerup', endPointer);
+  simCanvas.addEventListener('pointercancel', endPointer);
 
   // Click/drag on comparison chart to scrub time
   const scrubComparison = e => {
