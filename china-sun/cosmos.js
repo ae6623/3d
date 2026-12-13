@@ -396,38 +396,36 @@
   function fancySun(ctx, x, y, r, t, alpha = 1) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    const cor = ctx.createRadialGradient(x, y, r * 0.8, x, y, r * 4.5);
-    cor.addColorStop(0, 'rgba(255,214,102,0.55)');
-    cor.addColorStop(0.3, 'rgba(255,150,40,0.18)');
-    cor.addColorStop(1, 'rgba(255,120,20,0)');
+    // Soft radiant corona
+    const cor = ctx.createRadialGradient(x, y, r * 0.65, x, y, r * 3.8);
+    cor.addColorStop(0, 'rgba(255, 250, 210, 0.95)');
+    cor.addColorStop(0.22, 'rgba(253, 224, 71, 0.58)');
+    cor.addColorStop(0.55, 'rgba(249, 115, 22, 0.22)');
+    cor.addColorStop(1, 'rgba(249, 115, 22, 0)');
     ctx.fillStyle = cor;
-    ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, r * 3.8, 0, TAU); ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255,220,140,0.12)';
-    ctx.lineWidth = Math.min(3, Math.max(1, r * 0.08));
-    for (let i = 0; i < 14; i++) {
-      const a = i / 14 * TAU + t * 0.05;
-      const len = r * (2.2 + 0.8 * Math.sin(t * 0.8 + i * 1.7));
-      ctx.beginPath();
-      ctx.moveTo(x + Math.cos(a) * r * 1.05, y + Math.sin(a) * r * 1.05);
-      ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
-      ctx.stroke();
-    }
-
+    // Solar core sphere
     ctx.save();
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
-    const body = ctx.createRadialGradient(x - r * 0.15, y - r * 0.15, r * 0.05, x, y, r);
-    body.addColorStop(0, '#fffbea');
-    body.addColorStop(0.45, '#ffd84d');
-    body.addColorStop(0.82, '#ff9a1f');
-    body.addColorStop(1, '#d9480f');
+    const body = ctx.createRadialGradient(x - r * 0.2, y - r * 0.2, r * 0.05, x, y, r);
+    body.addColorStop(0, '#fffef2');
+    body.addColorStop(0.48, '#fde047');
+    body.addColorStop(0.85, '#f59e0b');
+    body.addColorStop(1, '#ea580c');
     ctx.fillStyle = body;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    if (r > 8) {
+
+    // Solar self-rotation (granulation & sunspots drifting across the disk)
+    if (r > 6) {
+      const rotShift = t * 0.18;
       for (const s of SUN_SPOTS) {
-        ctx.fillStyle = s.dark ? 'rgba(120,40,5,0.55)' : 'rgba(255,240,180,0.22)';
+        const u = wrapU(s.u + rotShift);
+        if (Math.abs(u) > 1.05) continue;
+        const squash = Math.max(0.15, Math.sqrt(Math.max(0, 1 - u * u)));
+        ctx.fillStyle = s.dark ? 'rgba(154, 52, 18, 0.36)' : 'rgba(255, 251, 220, 0.22)';
         ctx.beginPath();
-        ctx.arc(x + s.u * r, y + s.v * r, s.s * r * (s.dark ? 0.6 : 1), 0, TAU);
+        ctx.ellipse(x + u * r, y + s.v * r, s.s * r * squash * (s.dark ? 0.55 : 0.9), s.s * r * 0.65, 0, 0, TAU);
         ctx.fill();
       }
     }
@@ -561,7 +559,8 @@
       const P0 = mk(s);
       const ePl = PLANETS9[2];
       const eA = t * ePl.speed + ePl.phase;
-      const focus = 1 - smooth(-0.7, 0, L); // 放大时镜头聚焦地球
+      // 当顶部切换为「地球不动·太阳动」时，螺旋模式也以地球为中心视角；否则仅在特写时聚焦地球
+      const focus = state.refFrame === 'earth-fixed' ? 1 : (1 - smooth(-0.7, 0, L));
       const fy = Math.cos(eA) * ePl.a * focus, fz = Math.sin(eA) * ePl.a * focus;
       const P = (x, y, z) => P0(x, y - fy, z - fz);
       const helixOn = 1 - smooth(0.7, 1.5, L); // 远离后螺旋尾迹渐隐，呈现标准轨道俯视

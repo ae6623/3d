@@ -1676,10 +1676,8 @@ function bindEvents() {
     });
   });
 
-  // Reference frame toggle (太阳不动地球动 <-> 地球不动太阳动)
+  // Reference frame toggle (太阳不动地球动 <-> 地球不动太阳动, also applies to Helix 3D)
   frameToggleBtn.addEventListener('click', () => {
-    state.helixMode = false;
-    helixToggleBtn.classList.remove('active');
     state.refFrame = state.refFrame === 'sun-fixed' ? 'earth-fixed' : 'sun-fixed';
     const isEarthFixed = state.refFrame === 'earth-fixed';
     frameToggleBtn.classList.toggle('earth-fixed', isEarthFixed);
