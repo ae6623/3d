@@ -590,10 +590,13 @@ function drawGlobeView(ctx, w, h, solar) {
   ctx.fillStyle = oceanGrad;
   ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
 
-  // Graticule (lat/lon grid)
+  // Graticule (subtle light dashed lat/lon grid)
+  ctx.save();
   ctx.strokeStyle = theme.grid;
-  ctx.lineWidth = state.mapTheme === 'satellite' ? 0.8 : 0.95;
+  ctx.lineWidth = 0.75;
+  ctx.setLineDash([3, 4]);
   for (let lat = -60; lat <= 60; lat += 30) {
+    if (lat === 0) continue; // Equator drawn separately below
     ctx.beginPath();
     let started = false;
     for (let lon = -180; lon <= 180; lon += 6) {
@@ -625,6 +628,45 @@ function drawGlobeView(ctx, w, h, solar) {
     }
     ctx.stroke();
   }
+
+  // Equator (0°), Tropic of Cancer (23.44°N), Tropic of Capricorn (23.44°S) — light dashed lines
+  const specialLats = [
+    { lat: 0,      label: '赤道 0°',        color: 'rgba(254, 240, 138, 0.42)', dash: [6, 4], width: 1.05 },
+    { lat: 23.44,  label: '北回归线 23.4°N', color: 'rgba(253, 186, 116, 0.38)', dash: [5, 4], width: 0.95 },
+    { lat: -23.44, label: '南回归线 23.4°S', color: 'rgba(186, 230, 253, 0.30)', dash: [5, 4], width: 0.85 }
+  ];
+  for (const sp of specialLats) {
+    ctx.strokeStyle = sp.color;
+    ctx.lineWidth = sp.width;
+    ctx.setLineDash(sp.dash);
+    ctx.beginPath();
+    let started = false;
+    let labelPt = null;
+    for (let lon = -180; lon <= 180; lon += 4) {
+      const p = rotateToCamera(latLonToVec3(sp.lat, lon), effCamLon, effCamLat);
+      if (p.z > 0) {
+        const px = cx + p.x * R;
+        const py = cy - p.y * R;
+        if (!started) { ctx.moveTo(px, py); started = true; }
+        else ctx.lineTo(px, py);
+        // Pick a clean point near the left-center of the visible arc for the subtle label
+        if (!labelPt && p.z > 0.55 && p.x > -0.55 && p.x < -0.15) {
+          labelPt = { x: px, y: py };
+        }
+      } else {
+        started = false;
+      }
+    }
+    ctx.stroke();
+    if (labelPt) {
+      ctx.setLineDash([]);
+      ctx.font = '500 10px sans-serif';
+      ctx.fillStyle = sp.color;
+      ctx.textAlign = 'left';
+      ctx.fillText(sp.label, labelPt.x, labelPt.y - 3);
+    }
+  }
+  ctx.restore();
 
   // High-res Natural Earth countries with crisp national borders (fallback to WORLD_POLYGONS)
   if (COUNTRY_FEATURES) {
@@ -847,10 +889,13 @@ function drawMapView(ctx, w, h, solar) {
   ctx.fillStyle = theme.mapOcean;
   ctx.fillRect(padX, padY, mapW, mapH);
 
-  // Grid
+  // Grid (subtle light dashed lat/lon + Equator & Tropics)
+  ctx.save();
   ctx.strokeStyle = theme.grid;
-  ctx.lineWidth = 0.8;
+  ctx.lineWidth = 0.75;
+  ctx.setLineDash([3, 4]);
   for (let lat = -60; lat <= 60; lat += 30) {
+    if (lat === 0) continue;
     const y = latToY(lat);
     ctx.beginPath();
     ctx.moveTo(padX, y);
@@ -864,6 +909,28 @@ function drawMapView(ctx, w, h, solar) {
     ctx.lineTo(x, padY + mapH);
     ctx.stroke();
   }
+
+  const mapSpecialLats = [
+    { lat: 0,      label: '赤道 0°',        color: 'rgba(254, 240, 138, 0.45)', dash: [6, 4] },
+    { lat: 23.44,  label: '北回归线 23.4°N', color: 'rgba(253, 186, 116, 0.42)', dash: [5, 4] },
+    { lat: -23.44, label: '南回归线 23.4°S', color: 'rgba(186, 230, 253, 0.34)', dash: [5, 4] }
+  ];
+  for (const sp of mapSpecialLats) {
+    const y = latToY(sp.lat);
+    ctx.strokeStyle = sp.color;
+    ctx.lineWidth = sp.lat === 0 ? 1.05 : 0.9;
+    ctx.setLineDash(sp.dash);
+    ctx.beginPath();
+    ctx.moveTo(padX, y);
+    ctx.lineTo(padX + mapW, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '500 10px sans-serif';
+    ctx.fillStyle = sp.color;
+    ctx.textAlign = 'left';
+    ctx.fillText(sp.label, padX + 8, y - 3);
+  }
+  ctx.restore();
 
   // High-res countries on 2D map with crisp national borders
   if (COUNTRY_FEATURES) {
