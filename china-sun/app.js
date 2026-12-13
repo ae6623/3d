@@ -590,8 +590,8 @@ function drawGlobeView(ctx, w, h, solar) {
   }
   ctx.restore();
 
-  // Moon orbiting Earth (back half drawn behind Earth)
-  const moonAngle = state.orbitTime * 2.6;
+  // Moon orbiting Earth (gentle, realistic-feeling pace)
+  const moonAngle = state.orbitTime * 0.22;
   drawMoonLayer(ctx, cx, cy, R, moonAngle, sunX, sunY, 'back');
 
   const theme = getTheme();
@@ -1466,7 +1466,7 @@ function drawHelixView(ctx, w, h) {
       drawPlanetBody(ctx, pt.x, pt.y, scaled, sunX, sunY);
 
       if (b.isEarth) {
-        const moonAng = tNow * 9.5;
+        const moonAng = tNow * 3.2;
         const mPt = project3D(
           helixLen * (0.42 - b.lag * 0.94),
           Math.cos(item.ang) * b.radius + Math.cos(moonAng) * 24,
