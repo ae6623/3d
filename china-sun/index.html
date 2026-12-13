@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>昼夜光影 · 地球与太阳光照模拟（北京 / 乌鲁木齐 / 新加坡）</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="sun-logo" aria-hidden="true"></div>
+        <div>
+          <h1>昼夜光影 · 太阳光照模拟</h1>
+          <p class="subtitle">24小时地球自转与晨昏线演化 · 中国省会 · 世界主要城市（可缩放旋转）</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="season-pills" role="group" aria-label="节气快捷选择">
+          <button class="pill" data-date="2026-03-20">春分</button>
+          <button class="pill" data-date="2026-06-21">夏至</button>
+          <button class="pill" data-date="2026-09-23">秋分</button>
+          <button class="pill" data-date="2026-12-22">冬至</button>
+        </div>
+        <label class="date-picker-wrap">
+          <span>日期</span>
+          <input type="date" id="dateInput" value="2026-12-13" />
+        </label>
+        <div class="view-switch" role="group" aria-label="视图切换">
+          <button class="view-btn active" data-view="globe">地球-太阳 3D</button>
+          <button class="view-btn" data-view="map">全球晨昏线 2D</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Visualization Stage -->
+    <main class="main-grid">
+      <section class="stage-card">
+        <div class="stage-header">
+          <div class="clock-display">
+            <span class="clock-label">北京时间 (UTC+8)</span>
+            <span class="clock-time" id="clockTime">18:00</span>
+            <span class="clock-date" id="clockDate">2026年12月13日</span>
+          </div>
+          <div class="solar-meta">
+            <div class="meta-item">
+              <span class="meta-k">太阳直射点</span>
+              <span class="meta-v" id="subsolarText">--</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-k">太阳赤纬</span>
+              <span class="meta-v" id="declinationText">--</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="simCanvas"></canvas>
+          <div class="canvas-hint" id="canvasHint">拖动旋转 · 滚轮缩放（放大可看全部中国省会与世界名城）</div>
+          <div class="zoom-controls" id="zoomControls">
+            <button id="zoomInBtn" title="放大地球">＋</button>
+            <span id="zoomLabel">1.0×</span>
+            <button id="zoomOutBtn" title="缩小地球">－</button>
+            <button id="zoomResetBtn" title="重置视角">重置</button>
+          </div>
+          <div class="legend-bar">
+            <span class="legend-item"><i class="dot day"></i>白昼</span>
+            <span class="legend-item"><i class="dot twilight"></i>晨昏/日落带</span>
+            <span class="legend-item"><i class="dot night"></i>黑夜</span>
+          </div>
+        </div>
+
+        <!-- Playback & 24h Timeline -->
+        <div class="timeline-panel">
+          <div class="playback-row">
+            <button id="playPauseBtn" class="btn-primary">
+              <span id="playIcon">⏸</span> <span id="playText">暂停</span>
+            </button>
+            <div class="speed-group">
+              <button class="speed-btn" data-speed="0.5">0.5×</button>
+              <button class="speed-btn active" data-speed="1">1×</button>
+              <button class="speed-btn" data-speed="2.5">2.5×</button>
+              <button class="speed-btn" data-speed="5">5×</button>
+            </div>
+            <div class="quick-jumps">
+              <button class="jump-btn" data-jump="beijing-sunset">北京日落</button>
+              <button class="jump-btn" data-jump="singapore-sunset">新加坡日落</button>
+              <button class="jump-btn" data-jump="urumqi-sunset">乌鲁木齐日落</button>
+            </div>
+          </div>
+
+          <div class="slider-wrap">
+            <input type="range" id="timeSlider" min="0" max="1439" step="1" value="1080" />
+            <div class="hour-ticks" id="hourTicks"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: City Cards -->
+      <aside class="cities-panel">
+        <div class="panel-title-row">
+          <h2>各地实时光照与日落</h2>
+          <span class="panel-note">北京时间 (UTC+8)</span>
+        </div>
+        <div class="city-tabs" role="tablist">
+          <button class="city-tab active" data-tab="featured">重点对比</button>
+          <button class="city-tab" data-tab="china">中国省会</button>
+          <button class="city-tab" data-tab="world">世界名城</button>
+        </div>
+        <div class="city-cards" id="cityCards"></div>
+      </aside>
+    </main>
+
+    <!-- Bottom: 24-Hour Comparison Timeline -->
+    <section class="comparison-card">
+      <div class="comparison-header">
+        <div>
+          <h2>24小时昼夜对比条（每小时太阳落山情况）</h2>
+          <p class="comparison-sub">直观对比同一北京时间下，北京、乌鲁木齐、新加坡等地的日出、正午、黄昏与黑夜</p>
+        </div>
+        <div class="comparison-legend">
+          <span><i class="swatch s-night"></i>深夜</span>
+          <span><i class="swatch s-twilight"></i>晨昏/日落</span>
+          <span><i class="swatch s-day"></i>白天</span>
+          <span><i class="swatch s-noon"></i>正午强光</span>
+        </div>
+      </div>
+      <div class="comparison-chart-wrap">
+        <canvas id="comparisonCanvas"></canvas>
+      </div>
+    </section>
+  </div>
+
+  <script src="geo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
