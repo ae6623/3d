@@ -931,172 +931,106 @@ body {
 /* 横竖屏切换按钮（头部最右侧） */
 .orient-btn {
   white-space: nowrap;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.85);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  padding: 6px 11px;
+  border-radius: 7px;
+  cursor: pointer;
 }
 
-/* ============================================================
-   沉浸模式：真·自适应，不用旋转
-   - 支持方向锁的设备：真横屏，媒体查询按长边判定，走宽屏布局
-   - 不支持方向锁的设备：全屏 + 重排为「画布优先」单列，画布占满剩余高度
-   ============================================================ */
+.orient-btn:hover { border-color: var(--accent-sun); color: #fde68a; }
+.orient-btn.active { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; border-color: transparent; }
 
-/* 沉浸模式公共：锁滚动、去掉外边距 */
-body.immersive {
-  overflow: hidden;
-}
-
-body.immersive .app-shell {
-  height: 100vh;
-  height: 100dvh;
-  padding: 8px;
-  gap: 8px;
-  overflow: hidden;
-}
-
-/* 顶部条压缩为单行工具条 */
-body.immersive .top-bar {
-  flex: 0 0 auto;
-  padding: 8px 12px;
-  gap: 8px;
-  border-radius: 12px;
-}
-
-body.immersive .brand h1 {
-  font-size: 0.95rem;
-  white-space: nowrap;
-}
-
-body.immersive .subtitle,
-body.immersive .sun-logo {
-  display: none;
-}
-
-body.immersive .header-controls {
-  gap: 6px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-body.immersive .header-controls::-webkit-scrollbar {
-  display: none;
-}
-
-body.immersive .pill,
-body.immersive .view-btn,
-body.immersive .theme-btn {
-  font-size: 0.72rem;
-  padding: 5px 8px;
-  white-space: nowrap;
-}
-
-/* 主区占满剩余高度，画布吃掉所有弹性空间 */
-body.immersive .main-grid {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-body.immersive .stage-card {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 10px;
-  gap: 8px;
-  overflow: hidden;
-}
-
-body.immersive .stage-header {
-  flex: 0 0 auto;
-  gap: 8px;
-}
-
-body.immersive .clock-time {
-  font-size: 1.35rem;
-}
-
-body.immersive .clock-date,
-body.immersive .clock-label {
-  font-size: 0.66rem;
-}
-
-body.immersive .canvas-wrap {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: auto;
+/* 固定右上角退出按钮：body 顶层，不随旋转，任何状态可见 */
+#orientExit {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 9999;
+  padding: 8px 14px;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  background: rgba(6, 11, 22, 0.85);
+  color: #fde68a;
+  font-size: 0.82rem;
   border-radius: 10px;
+  cursor: pointer;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.5);
+  backdrop-filter: blur(8px);
 }
+#orientExit.hidden { display: none; }
 
-/* 时间轴压缩为一行 */
-body.immersive .timeline-panel {
-  flex: 0 0 auto;
-  gap: 6px;
-}
-
-body.immersive .playback-row {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  gap: 6px;
-}
-
-body.immersive .playback-row::-webkit-scrollbar {
-  display: none;
-}
-
-body.immersive .quick-jumps {
-  flex-wrap: nowrap;
-}
-
-body.immersive .jump-btn,
-body.immersive .speed-btn {
-  font-size: 0.68rem;
-  padding: 4px 7px;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-
-/* 侧栏与对比条在沉浸模式收起，只保留画布 */
-body.immersive .cities-panel,
-body.immersive .comparison-card {
-  display: none;
-}
-
-/* 沉浸模式下画布悬浮元素精简 */
-body.immersive .legend-bar {
-  display: none;
-}
-
-body.immersive .canvas-hint {
-  font-size: 0.62rem;
-  max-width: calc(100% - 130px);
-}
-
-/* 沉浸 + 横屏（真横屏，短边 > 560px）：左右分栏，画布最大化 */
-@media (orientation: landscape) and (max-height: 560px) {
-  body.immersive .main-grid {
+/* 原生横屏（方向锁成功）：画布优先布局 */
+@media (orientation: landscape) and (max-height: 600px) {
+  body.orient-native .app-shell {
+    padding: 8px;
+    gap: 8px;
+  }
+  body.orient-native .top-bar {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  body.orient-native .subtitle,
+  body.orient-native .sun-logo,
+  body.orient-native .orient-btn {
+    display: none;
+  }
+  body.orient-native .brand h1 { font-size: 0.95rem; white-space: nowrap; }
+  body.orient-native .main-grid {
+    flex: 1 1 auto;
+    min-height: 0;
     flex-direction: row;
   }
-
-  body.immersive .stage-card {
-    flex: 1 1 100%;
-  }
-
-  body.immersive .cosmos-ladder {
-    bottom: 8px;
-    left: 8px;
-    right: 8px;
-  }
-
-  body.immersive .cosmos-scale {
-    bottom: 48px;
-  }
+  body.orient-native .stage-card { flex: 1 1 auto; min-height: 0; padding: 10px; overflow: hidden; }
+  body.orient-native .canvas-wrap { flex: 1 1 auto; min-height: 0; height: auto; }
+  body.orient-native .cities-panel { flex: 0 0 230px; min-height: 0; overflow-y: auto; }
+  body.orient-native .city-cards { grid-template-columns: 1fr; max-height: none; }
+  body.orient-native .comparison-card { flex: 0 0 auto; }
+  body.orient-native .header-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  body.orient-native .playback-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  body.orient-native .quick-jumps { flex-wrap: nowrap; }
+  body.orient-native .timeline-panel { flex: 0 0 auto; }
+  body.orient-native .legend-bar { display: none; }
 }
 
-/* 沉浸模式下竖屏小屏：宇宙尺度条贴底，不与尺度标签重叠 */
-@media (orientation: portrait) and (max-width: 560px) {
-  body.immersive .cosmos-scale {
-    bottom: 50px;
-    font-size: 0.66rem;
-  }
+/* CSS 旋转兜底（方向锁不可用：iOS/微信）：整页旋 90°，宽高交换 */
+body.orient-landscape {
+  overflow: hidden;
 }
+body.orient-landscape .app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  height: 100vw;
+  transform: rotate(90deg) translateY(-100%);
+  transform-origin: top left;
+  padding: 10px;
+  gap: 10px;
+  background: #040812;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 1;
+}
+body.orient-landscape .main-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: row;
+  gap: 10px;
+}
+body.orient-landscape .stage-card { flex: 1 1 auto; min-height: 0; padding: 10px; overflow: hidden; }
+body.orient-landscape .canvas-wrap { flex: 1 1 auto; min-height: 0; height: auto; }
+body.orient-landscape .cities-panel { flex: 0 0 230px; min-height: 0; overflow-y: auto; }
+body.orient-landscape .city-cards { grid-template-columns: 1fr; max-height: none; }
+body.orient-landscape .top-bar { flex-wrap: nowrap; padding: 6px 10px; }
+body.orient-landscape .header-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.orient-landscape .subtitle, body.orient-landscape .sun-logo, body.orient-landscape .orient-btn { display: none; }
+body.orient-landscape .timeline-panel { flex: 0 0 auto; }
+body.orient-landscape .playback-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.orient-landscape .legend-bar { display: none; }
+
+/* 版本号：发版必改 */

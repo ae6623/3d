@@ -38,3 +38,12 @@
 - [x] 5.1 需求文档更新为纠错记录
 - [x] 5.2 OpenSpec 变更同步（proposal / tasks / spec delta）
 - [x] 5.3 提交推送并部署
+
+## 6. 第二版修复任务
+
+- [x] 6.1 去掉 `orientToggle` 的 `view-btn` 类，避免视图切换劫持
+- [x] 6.2 原生路：`orient-native` 横屏自适应布局（画布主体 + 右侧城市栏）
+- [x] 6.3 CSS 兜底路：`orient-landscape` 真旋转 90°（仅锁不了方向的系统）
+- [x] 6.4 body 顶层新增固定 `#orientExit` 退出按钮，不随旋转，始终可见
+- [x] 6.5 `fullscreenchange` 自动复位
+- [x] 6.6 版本号升 `?v=20261214d`，语法校验通过
