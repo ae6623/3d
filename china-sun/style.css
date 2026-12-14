@@ -933,21 +933,170 @@ body {
   white-space: nowrap;
 }
 
-/* 横屏 CSS 兜底：不支持方向锁的移动端，整页旋转 90° 模拟横屏 */
-body.force-landscape {
+/* ============================================================
+   沉浸模式：真·自适应，不用旋转
+   - 支持方向锁的设备：真横屏，媒体查询按长边判定，走宽屏布局
+   - 不支持方向锁的设备：全屏 + 重排为「画布优先」单列，画布占满剩余高度
+   ============================================================ */
+
+/* 沉浸模式公共：锁滚动、去掉外边距 */
+body.immersive {
   overflow: hidden;
-  background: #040812;
 }
 
-body.force-landscape .app-shell {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vh;
-  height: 100vw;
-  transform: rotate(90deg) translateY(-100%);
-  transform-origin: top left;
-  overflow-y: auto;
-  background: #040812;
-  z-index: 50;
+body.immersive .app-shell {
+  height: 100vh;
+  height: 100dvh;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+/* 顶部条压缩为单行工具条 */
+body.immersive .top-bar {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  gap: 8px;
+  border-radius: 12px;
+}
+
+body.immersive .brand h1 {
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+body.immersive .subtitle,
+body.immersive .sun-logo {
+  display: none;
+}
+
+body.immersive .header-controls {
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+body.immersive .header-controls::-webkit-scrollbar {
+  display: none;
+}
+
+body.immersive .pill,
+body.immersive .view-btn,
+body.immersive .theme-btn {
+  font-size: 0.72rem;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+
+/* 主区占满剩余高度，画布吃掉所有弹性空间 */
+body.immersive .main-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.immersive .stage-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+body.immersive .stage-header {
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+body.immersive .clock-time {
+  font-size: 1.35rem;
+}
+
+body.immersive .clock-date,
+body.immersive .clock-label {
+  font-size: 0.66rem;
+}
+
+body.immersive .canvas-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  border-radius: 10px;
+}
+
+/* 时间轴压缩为一行 */
+body.immersive .timeline-panel {
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+body.immersive .playback-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 6px;
+}
+
+body.immersive .playback-row::-webkit-scrollbar {
+  display: none;
+}
+
+body.immersive .quick-jumps {
+  flex-wrap: nowrap;
+}
+
+body.immersive .jump-btn,
+body.immersive .speed-btn {
+  font-size: 0.68rem;
+  padding: 4px 7px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+/* 侧栏与对比条在沉浸模式收起，只保留画布 */
+body.immersive .cities-panel,
+body.immersive .comparison-card {
+  display: none;
+}
+
+/* 沉浸模式下画布悬浮元素精简 */
+body.immersive .legend-bar {
+  display: none;
+}
+
+body.immersive .canvas-hint {
+  font-size: 0.62rem;
+  max-width: calc(100% - 130px);
+}
+
+/* 沉浸 + 横屏（真横屏，短边 > 560px）：左右分栏，画布最大化 */
+@media (orientation: landscape) and (max-height: 560px) {
+  body.immersive .main-grid {
+    flex-direction: row;
+  }
+
+  body.immersive .stage-card {
+    flex: 1 1 100%;
+  }
+
+  body.immersive .cosmos-ladder {
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
+  }
+
+  body.immersive .cosmos-scale {
+    bottom: 48px;
+  }
+}
+
+/* 沉浸模式下竖屏小屏：宇宙尺度条贴底，不与尺度标签重叠 */
+@media (orientation: portrait) and (max-width: 560px) {
+  body.immersive .cosmos-scale {
+    bottom: 50px;
+    font-size: 0.66rem;
+  }
 }

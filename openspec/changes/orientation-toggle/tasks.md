@@ -1,28 +1,40 @@
-# Tasks: 横竖屏模式开关
+# Tasks: 横竖屏开关（沉浸式版）
 
-## 1. 前置改造
+## 1. 第一版错误方案回滚
 
-- [x] 1.1 `renderAll` 画布尺寸改用 `offsetWidth/offsetHeight`
-- [x] 1.2 `drawComparisonChart` 同步改造
-- [x] 1.3 确认非旋转场景行为不变（布局尺寸与 rect 一致）
+- [x] 1.1 确认旋转方案失效原因（媒体查询按视口判定，容器宽高取反导致裁切）
+- [x] 1.2 删除 `style.css` 全部 `body.force-landscape` 规则
+- [x] 1.3 重写 `orient.js`，移除 `rotate` 相关逻辑与 `isCoarse` 分支
 
-## 2. 开关实现
+## 2. 沉浸布局
 
-- [x] 2.1 新建 `orient.js`：点击切换横/竖态
-- [x] 2.2 原生路径：`requestFullscreen` + `orientation.lock('landscape')`
-- [x] 2.3 CSS 兜底路径：`body.force-landscape` 整页旋转 90°（仅粗指针设备）
-- [x] 2.4 桌面端无方向锁时不旋转布局
-- [x] 2.5 `fullscreenchange` 监听：用户退出全屏自动复位竖屏
-- [x] 2.6 切换后派发 `resize` / `orientationchange` 并触发 `renderAll`
+- [x] 2.1 `body.immersive` 锁滚动，`.app-shell` 高度 `100dvh`
+- [x] 2.2 `.top-bar` 压缩为单行，隐藏副标题与太阳 logo，控件横向滑动
+- [x] 2.3 `.main-grid` / `.stage-card` 加 `flex: 1` + `min-height: 0`
+- [x] 2.4 `.canvas-wrap` 由固定 680px 改为 `flex: 1 1 auto` + `height: auto`
+- [x] 2.5 `.timeline-panel`、`.playback-row` 压缩为单行可滑动
+- [x] 2.6 `.cities-panel`、`.comparison-card`、`.legend-bar` 沉浸模式隐藏
+- [x] 2.7 横屏矮视口（`orientation: landscape` + `max-height: 560px`）分支
+- [x] 2.8 竖屏小屏（`orientation: portrait` + `max-width: 560px`）分支
 
-## 3. UI 接入
+## 3. 交互与状态
 
-- [x] 3.1 头部最右侧新增 `#orientToggle` 按钮，复用 `view-btn` 视觉
-- [x] 3.2 `style.css` 追加 `.orient-btn` 与 `force-landscape` 规则（括号配平校验通过）
-- [x] 3.3 资源版本号升 `?v=20261214b`
+- [x] 3.1 「⛶ 沉浸横屏」进入：加 `immersive` 类并触发重绘
+- [x] 3.2 尝试 `requestFullscreen` + `orientation.lock('landscape')`
+- [x] 3.3 锁定成功显示「📱 退出横屏」，失败显示「📱 退出沉浸」
+- [x] 3.4 退出：解除锁与全屏，移除 `immersive` 恢复正常布局
+- [x] 3.5 `fullscreenchange` 自动复位
+- [x] 3.6 `orientationchange` 延迟 200ms 重排
 
-## 4. 交付
+## 4. 校验
 
-- [x] 4.1 语法校验（node --check orient.js / CSS 配平）
-- [x] 4.2 需求文档与 OpenSpec 变更归档
-- [x] 4.3 提交推送并部署
+- [x] 4.1 `node --check orient.js` 通过
+- [x] 4.2 CSS 括号配平校验通过（depth 0）
+- [x] 4.3 确认 `force-landscape` 已从 CSS 与 JS 中彻底移除
+- [x] 4.4 资源版本号升 `?v=20261214c`
+
+## 5. 交付
+
+- [x] 5.1 需求文档更新为纠错记录
+- [x] 5.2 OpenSpec 变更同步（proposal / tasks / spec delta）
+- [x] 5.3 提交推送并部署

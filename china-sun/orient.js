@@ -1,84 +1,96 @@
-// 横竖屏切换开关（右上角按钮）
-// 策略：优先 原生全屏 + screen.orientation.lock('landscape')（Android Chrome/X5 支持）；
-// 方向锁不可用的移动端（如 iOS Safari）回退为 CSS 整页旋转 90°；桌面端仅做布局提示，不旋转。
+// 沉浸式横屏开关（右上角按钮）
+// 不再使用 CSS 旋转：旋转后媒体查询仍按设备短边判定，内部仍是竖屏单列布局，
+// 且容器高度只等于短边，内容会被裁切（这就是上一版出现的问题）。
+//
+// 现策略：
+//   1. 进入沉浸模式（body.immersive）：画布吃掉全部剩余高度，收起侧栏/对比条/图例
+//   2. 尝试 requestFullscreen + screen.orientation.lock('landscape')
+//      · 成功 → 真横屏，媒体查询按长边判定，走宽屏布局
+//      · 失败 → 保持当前方向，但画布已最大化，布局依然完整可用
 (function () {
   const btn = document.getElementById('orientToggle');
   if (!btn) return;
 
-  let landscape = false;
-  let usedNativeLock = false;
-  const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  let immersive = false;
+  let locked = false;
 
   function render() {
-    btn.textContent = landscape ? '📱 竖屏' : '⛶ 横屏';
-    btn.classList.toggle('active', landscape);
-    btn.setAttribute('aria-pressed', String(landscape));
+    if (!immersive) {
+      btn.textContent = '⛶ 沉浸横屏';
+      btn.classList.remove('active');
+    } else {
+      btn.textContent = locked ? '📱 退出横屏' : '📱 退出沉浸';
+      btn.classList.add('active');
+    }
+    btn.setAttribute('aria-pressed', String(immersive));
   }
 
   function relayout() {
     window.dispatchEvent(new Event('resize'));
-    window.dispatchEvent(new Event('orientationchange'));
     if (typeof window.renderAll === 'function') window.renderAll();
   }
 
   async function enter() {
-    // 1. 尝试进入全屏（横屏锁的前置条件，同时提升沉浸感）
-    try {
-      if (document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      }
-    } catch (e) { /* 全屏被拒时仍继续尝试方向锁 */ }
+    immersive = true;
+    document.body.classList.add('immersive');
+    render();
+    relayout();
 
-    // 2. 尝试原生方向锁
+    // 全屏：横屏锁的前置条件，也提升沉浸感（可能被微信/浏览器拒绝）
     try {
-      if (screen.orientation && screen.orientation.lock) {
-        await screen.orientation.lock('landscape');
-        usedNativeLock = true;
+      const el = document.documentElement;
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+    } catch (e) { /* 忽略，沉浸布局已生效 */ }
+
+    // 原生方向锁（Android 有效，iOS Safari 不支持）
+    try {
+      const so = screen.orientation;
+      if (so && typeof so.lock === 'function') {
+        await so.lock('landscape');
+        locked = true;
       }
     } catch (e) {
-      usedNativeLock = false;
+      locked = false;
     }
-
-    // 3. 无方向锁时的兜底：移动端 CSS 旋转整页；桌面端不旋转
-    if (!usedNativeLock) {
-      if (!isCoarse) {
-        landscape = false;
-        render();
-        return;
-      }
-      document.body.classList.add('force-landscape');
-    }
-
-    landscape = true;
     render();
-    setTimeout(relayout, 80);
+
+    setTimeout(relayout, 120);
+    setTimeout(relayout, 450);
   }
 
   async function exit() {
     try {
-      if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+        screen.orientation.unlock();
+      }
     } catch (e) { /* 忽略 */ }
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
     } catch (e) { /* 忽略 */ }
-    document.body.classList.remove('force-landscape');
-    usedNativeLock = false;
-    landscape = false;
+
+    locked = false;
+    immersive = false;
+    document.body.classList.remove('immersive');
     render();
-    setTimeout(relayout, 80);
+    setTimeout(relayout, 120);
   }
 
-  btn.addEventListener('click', () => (landscape ? exit() : enter()));
+  btn.addEventListener('click', () => (immersive ? exit() : enter()));
 
-  // 原生横屏下用户手动退出全屏（如按返回键）时，同步回竖屏状态
+  // 用户按系统返回键退出全屏时同步复位
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && landscape && usedNativeLock) {
-      usedNativeLock = false;
-      landscape = false;
+    if (!document.fullscreenElement && immersive) {
+      locked = false;
+      immersive = false;
+      document.body.classList.remove('immersive');
       render();
       relayout();
     }
   });
+
+  // 设备旋转后重新测量画布
+  window.addEventListener('orientationchange', () => setTimeout(relayout, 200));
 
   render();
 })();
