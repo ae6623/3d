@@ -857,7 +857,7 @@ body {
     left: 8px;
     right: 8px;
     top: auto;
-    bottom: 58px;
+    bottom: 10px;
     transform: none;
     flex-direction: row;
     align-items: center;
@@ -887,8 +887,9 @@ body {
     border: 1px solid rgba(148, 163, 184, 0.16);
   }
 
+  /* 尺度标签抬到导航条上方，避免重叠 */
   .cosmos-scale {
-    bottom: 10px;
+    bottom: 52px;
     padding: 4px 12px;
     max-width: calc(100% - 16px);
   }
@@ -899,5 +900,30 @@ body {
 
   .cosmos-scale span {
     font-size: 0.68rem;
+  }
+
+  /* 顶部提示限宽缩小，避让右上角缩放控件 */
+  .canvas-hint {
+    left: 8px;
+    top: 8px;
+    max-width: calc(100% - 150px);
+    font-size: 0.66rem;
+    line-height: 1.5;
+  }
+
+  /* 561-1080px：图例未隐藏，抬到导航条上方右侧，避免与底部胶囊条重叠 */
+  .legend-bar {
+    right: 8px;
+    bottom: 52px;
+    font-size: 0.68rem;
+    padding: 4px 8px;
+    gap: 8px;
+  }
+}
+
+/* 窄屏：画布图例与底部对比条图例重复，直接隐藏腾出空间 */
+@media (max-width: 560px) {
+  .legend-bar {
+    display: none;
   }
 }
