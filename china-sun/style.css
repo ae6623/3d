@@ -850,3 +850,54 @@ body {
   color: #94a3c4;
   font-size: 0.74rem;
 }
+
+/* 小屏：宇宙尺度阶梯改为底部横排可滑动胶囊条，避免遮挡画布主体 */
+@media (max-width: 1080px) {
+  .cosmos-ladder {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 58px;
+    transform: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border-radius: 10px;
+    background: rgba(6, 11, 22, 0.8);
+  }
+
+  .cosmos-ladder::-webkit-scrollbar {
+    display: none;
+  }
+
+  .cosmos-ladder-title {
+    display: none;
+  }
+
+  .cosmos-ladder button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    font-size: 0.7rem;
+    padding: 5px 8px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+  }
+
+  .cosmos-scale {
+    bottom: 10px;
+    padding: 4px 12px;
+    max-width: calc(100% - 16px);
+  }
+
+  .cosmos-scale b {
+    font-size: 0.82rem;
+  }
+
+  .cosmos-scale span {
+    font-size: 0.68rem;
+  }
+}
