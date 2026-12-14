@@ -1,0 +1,48 @@
+version: 1
+
+repowiki:
+  template: architecture
+  notes:
+    - text: "文档语言统一用简体中文，面向想改代码的新维护者，先讲清楚数据流与坐标/时间约定，再讲实现细节。"
+    - text: "本项目是零依赖纯前端：index.html + style.css + 5 个原生 JS 文件，不要假设有构建工具、框架或包管理器；唯一的 package.json 仅用于静态服务器。"
+    - text: "横屏/布局方案有明确的纠错历史（见 docs/requirements 与 openspec/changes/orientation-toggle）：描述现状时以当前实现为准，废弃方案只作背景说明。"
+    - text: "资源引用使用 ?v=YYYYMMDDx 版本号配合 server.js 的 immutable 缓存头，涉及样式/脚本改动时必须提到同步升版本号。"
+    - text: "所有渲染走 Canvas 2D，测量用 offsetWidth/offsetHeight 乘以 devicePixelRatio，避免与 CSS transform 耦合。"
+  documents:
+    - title: "项目概览"
+      goal: "说明产品定位（地球-太阳 24 小时光照模拟）、核心功能清单（3D 地球/2D 晨昏线/城市对比/节气切换/宇宙缩放/横屏）、零依赖技术选型，以及 china-sun/ 目录下各文件的职责分工。"
+      hints:
+        - "以 china-sun/README.md 为骨架，但补上 README 未列出的 cosmos.js、orient.js、server.js、package.json。"
+    - title: "本地运行与静态服务"
+      goal: "说明如何直接打开 index.html 或通过 server.js 启动（端口、启动命令），以及缓存策略：HTML no-cache、带版本号的静态资源 immutable，发布新版本时需要改哪些地方。"
+      parent: "项目概览"
+      hints:
+        - "重点解释 ?v= 查询串与 Cache-Control 头如何配合让手机端拿到新代码。"
+    - title: "天文光照计算引擎"
+      goal: "解释 geo.js：城市数据库结构（分组/重点/优先级）、太阳赤纬与直射点经纬度、日出日落/昼长/太阳高度角的计算模型、时区处理（统一北京时间 UTC+8），以及世界大陆轮廓数据的使用方式。"
+      hints:
+        - "用公式+输入输出说明，不要逐行翻译代码；指出计算结果是纯函数、无 DOM 依赖。"
+    - title: "Canvas 渲染与交互核心"
+      goal: "解释 app.js：全局 state 状态机（日期、北京时间分钟数、播放速度、视图模式、螺旋模式、主题、参考系、相机参数）、renderAll 调度、3D 地球与 2D 晨昏线两种视图的绘制流程、城市标注的 LOD 与防重叠、拖拽旋转/滚轮缩放/时间滑块的交互绑定，以及 24 小时对比条的绘制。"
+      hints:
+        - "按“状态 → renderAll → 各绘制函数”的数据流组织页面；点明 devicePixelRatio 与 offsetWidth 测量的原因。"
+    - title: "宇宙多尺度螺旋视图"
+      goal: "解释 cosmos.js：从地球到可观测宇宙的对数尺度层级表（L 值、extent 文案）、螺旋 3D 相机（yaw/pitch/zoom）、层级间平滑交叉淡入淡出的实现，以及小屏下尺度导航被遮挡问题的修复思路。"
+      hints:
+        - "参考 docs/requirements/2026-12-14-小屏宇宙尺度导航遮挡修复.md。"
+    - title: "响应式布局与移动端横屏"
+      goal: "解释 style.css 的断点体系（桌面、竖屏手机、横屏手机）和 orient.js 的沉浸横屏开关：全屏请求、触屏设备方向锁、锁不了方向时“竖屏+触屏”受限 90° 旋转兜底、横屏后自动移除旋转、退出按钮与状态同步，以及画布最大化和操作栏单排置顶的关键规则。"
+      hints:
+        - "必须区分 body.orient-immersive 与 body.orient-rotated 两个类；说明媒体查询依据视口而非 transform，这是第一版方案失败的根本原因。"
+        - "参考 docs/requirements/2026-12-14-横竖屏开关.md 第 8、9 节和 openspec/changes/orientation-toggle。"
+    - title: "背景音乐与音效"
+      goal: "说明 music.js 的音频播放控制：曲目列表、播放/暂停与切换按钮的联动、与时钟/动画的独立性，以及在移动端自动播放受限时的处理。"
+    - title: "规范与变更记录"
+      goal: "说明本仓库的两套记录方式：docs/requirements/ 按日期记录需求与纠错过程，openspec/changes/ 用 proposal/specs/tasks 描述变更；以及提交、版本号、验证（内置浏览器按 390×844、844×390、1600×900 三档验收）的约定。"
+      hints:
+        - "强调“方案被推翻时要保留纠错记录”的惯例，这正是横屏需求文档的价值所在。"
+
+knowledgecard:
+  notes:
+    - text: "模块边界：geo.js 只做天文/地理纯计算与数据，不碰 DOM；app.js 持有全局 state 并负责所有绘制与事件；cosmos.js 只画螺旋多尺度视图；orient.js 只管理横屏开关；music.js 只管理音频；server.js 只做静态文件服务与缓存头。"
+    - text: "对外全局约定：window.renderAll、全局 state、CITIES 等跨文件共享符号，修改时需检查各文件的引用。"
