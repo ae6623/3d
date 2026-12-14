@@ -1001,6 +1001,57 @@ body.orient-immersive .playback-row::-webkit-scrollbar { display: none; }
 body.orient-immersive .quick-jumps { flex-wrap: nowrap; }
 body.orient-immersive .cities-panel { display: none; }
 
+/* iOS/微信锁不了方向：仅在竖屏把整页旋转 90° 呈现横屏观感。
+   手机转到横屏后视口变化，JS 会自动移除本类，切换成直立横屏布局。
+   桌面端与已横屏视口永不命中（选择器 + orientation: portrait 双重约束）。 */
+@media (orientation: portrait) {
+  body.orient-rotated .app-shell {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vh;
+    height: 100vw;
+    width: 100dvh;
+    height: 100dvw;
+    max-width: none;
+    margin: 0;
+    transform: rotate(90deg) translateY(-100%);
+    transform-origin: top left;
+    z-index: 1;
+    background: radial-gradient(circle at 18% 12%, #132245 0%, #080f1f 45%, #04070f 100%);
+    overflow: hidden;
+  }
+  body.orient-rotated .main-grid { flex-direction: row; gap: 8px; }
+  body.orient-rotated .top-bar { padding: 6px 10px; gap: 6px; }
+  body.orient-rotated .subtitle,
+  body.orient-rotated .sun-logo { display: none; }
+  body.orient-rotated .brand h1 { font-size: 0.9rem; }
+  body.orient-rotated .header-controls > * { flex-shrink: 0; }
+  body.orient-rotated .header-controls button { white-space: nowrap; }
+  /* 时钟/直射点覆盖到画布左上角，高度让给画布 */
+  body.orient-rotated .stage-card { position: relative; }
+  body.orient-rotated .stage-header { position: absolute; left: 18px; top: 14px; right: 130px; z-index: 3; gap: 8px; pointer-events: none; }
+  body.orient-rotated .clock-time { font-size: 1.35rem; }
+  body.orient-rotated .solar-meta { gap: 12px; }
+  body.orient-rotated .meta-v { font-size: 0.8rem; }
+  body.orient-rotated .canvas-hint { display: none; }
+  /* 播放/时间条浮在画布底部，画布吃满剩余高度 */
+  body.orient-rotated .timeline-panel {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 4;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+    background: rgba(6, 11, 22, 0.72);
+    backdrop-filter: blur(8px);
+  }
+  body.orient-rotated .playback-row { flex-wrap: nowrap; overflow-x: auto; }
+}
+
 /* 竖屏全屏但锁不了方向（iOS/微信）：提示手动横屏，画布已占满整屏 */
 #orientTip {
   display: none;
@@ -1061,13 +1112,26 @@ body.orient-immersive .cities-panel { display: none; }
   .main-grid { flex: 1 1 auto; min-height: 0; flex-direction: row; gap: 6px; }
   .stage-card { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; padding: 8px; gap: 8px; overflow: hidden; }
   .canvas-wrap { flex: 1 1 auto; height: auto; min-height: 0; }
-  /* 时钟/直射点改为覆盖在画布左上角，把高度让给画布 */
+  /* 时钟/直射点覆盖到画布左上角，高度让给画布 */
   .stage-header { position: absolute; left: 18px; top: 14px; right: 130px; z-index: 3; gap: 8px; pointer-events: none; }
   .clock-time { font-size: 1.35rem; }
   .solar-meta { gap: 12px; }
   .meta-v { font-size: 0.8rem; }
   .canvas-hint { display: none; }
-  .timeline-panel { flex: 0 0 auto; gap: 8px; }
+  /* 播放/时间条浮在画布底部，画布吃满剩余高度 */
+  .timeline-panel {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 4;
+    gap: 6px;
+    padding: 6px 8px;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+    background: rgba(6, 11, 22, 0.72);
+    backdrop-filter: blur(8px);
+  }
   .playback-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .playback-row::-webkit-scrollbar { display: none; }
   .quick-jumps { flex-wrap: nowrap; }
