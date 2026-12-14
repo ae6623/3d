@@ -961,76 +961,121 @@ body {
 }
 #orientExit.hidden { display: none; }
 
-/* 原生横屏（方向锁成功）：画布优先布局 */
-@media (orientation: landscape) and (max-height: 600px) {
-  body.orient-native .app-shell {
-    padding: 8px;
-    gap: 8px;
-  }
-  body.orient-native .top-bar {
-    flex: 0 0 auto;
-    padding: 6px 10px;
-    gap: 6px;
-    flex-wrap: nowrap;
-  }
-  body.orient-native .subtitle,
-  body.orient-native .sun-logo,
-  body.orient-native .orient-btn {
-    display: none;
-  }
-  body.orient-native .brand h1 { font-size: 0.95rem; white-space: nowrap; }
-  body.orient-native .main-grid {
-    flex: 1 1 auto;
-    min-height: 0;
-    flex-direction: row;
-  }
-  body.orient-native .stage-card { flex: 1 1 auto; min-height: 0; padding: 10px; overflow: hidden; }
-  body.orient-native .canvas-wrap { flex: 1 1 auto; min-height: 0; height: auto; }
-  body.orient-native .cities-panel { flex: 0 0 230px; min-height: 0; overflow-y: auto; }
-  body.orient-native .city-cards { grid-template-columns: 1fr; max-height: none; }
-  body.orient-native .comparison-card { flex: 0 0 auto; }
-  body.orient-native .header-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  body.orient-native .playback-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  body.orient-native .quick-jumps { flex-wrap: nowrap; }
-  body.orient-native .timeline-panel { flex: 0 0 auto; }
-  body.orient-native .legend-bar { display: none; }
-}
-
-/* CSS 旋转兜底（方向锁不可用：iOS/微信）：整页旋 90°，宽高交换 */
-body.orient-landscape {
+/* 沉浸模式（点「沉浸横屏」进入）：不做任何页面旋转，画布优先铺满屏幕 */
+body.orient-immersive {
   overflow: hidden;
 }
-body.orient-landscape .app-shell {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vh;
-  height: 100vw;
-  transform: rotate(90deg) translateY(-100%);
-  transform-origin: top left;
-  padding: 10px;
-  gap: 10px;
-  background: #040812;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  z-index: 1;
+body.orient-immersive .app-shell {
+  height: 100vh;
+  height: 100dvh;
+  padding: 8px;
+  gap: 8px;
 }
-body.orient-landscape .main-grid {
+body.orient-immersive .top-bar {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+body.orient-immersive .subtitle,
+body.orient-immersive .sun-logo,
+body.orient-immersive .orient-btn,
+body.orient-immersive .legend-bar,
+body.orient-immersive .comparison-card {
+  display: none;
+}
+body.orient-immersive .brand h1 { font-size: 0.95rem; white-space: nowrap; }
+body.orient-immersive .header-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.orient-immersive .header-controls::-webkit-scrollbar { display: none; }
+body.orient-immersive .header-controls > * { flex-shrink: 0; }
+body.orient-immersive .header-controls button { white-space: nowrap; }
+body.orient-immersive .main-grid {
   flex: 1 1 auto;
   min-height: 0;
-  flex-direction: row;
-  gap: 10px;
 }
-body.orient-landscape .stage-card { flex: 1 1 auto; min-height: 0; padding: 10px; overflow: hidden; }
-body.orient-landscape .canvas-wrap { flex: 1 1 auto; min-height: 0; height: auto; }
-body.orient-landscape .cities-panel { flex: 0 0 230px; min-height: 0; overflow-y: auto; }
-body.orient-landscape .city-cards { grid-template-columns: 1fr; max-height: none; }
-body.orient-landscape .top-bar { flex-wrap: nowrap; padding: 6px 10px; }
-body.orient-landscape .header-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-body.orient-landscape .subtitle, body.orient-landscape .sun-logo, body.orient-landscape .orient-btn { display: none; }
-body.orient-landscape .timeline-panel { flex: 0 0 auto; }
-body.orient-landscape .playback-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-body.orient-landscape .legend-bar { display: none; }
+body.orient-immersive .stage-card { flex: 1 1 auto; min-width: 0; min-height: 0; padding: 10px; gap: 8px; overflow: hidden; }
+body.orient-immersive .canvas-wrap { flex: 1 1 auto; min-height: 0; height: auto; }
+body.orient-immersive .timeline-panel { flex: 0 0 auto; }
+body.orient-immersive .playback-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+body.orient-immersive .playback-row::-webkit-scrollbar { display: none; }
+body.orient-immersive .quick-jumps { flex-wrap: nowrap; }
+body.orient-immersive .cities-panel { display: none; }
+
+/* 竖屏全屏但锁不了方向（iOS/微信）：提示手动横屏，画布已占满整屏 */
+#orientTip {
+  display: none;
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 9999;
+  padding: 8px 16px;
+  background: rgba(6, 11, 22, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 999px;
+  color: #7dd3fc;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+@media (orientation: portrait) {
+  body.orient-tip #orientTip { display: block; }
+}
+
+/* 横屏（含手机横握、全屏横屏）：画布 + 右侧城市栏并排，画布弹性铺满 */
+@media (orientation: landscape) {
+  body.orient-immersive .main-grid {
+    flex-direction: row;
+    gap: 8px;
+  }
+  body.orient-immersive .cities-panel {
+    display: flex;
+    flex: 0 0 240px;
+    min-height: 0;
+    padding: 12px;
+    gap: 10px;
+    overflow-y: auto;
+  }
+  body.orient-immersive .city-cards { grid-template-columns: 1fr; max-height: none; }
+  body.orient-immersive .panel-note { display: none; }
+  body.orient-immersive .panel-title-row h2 { font-size: 0.9rem; }
+  body.orient-immersive .city-tab { font-size: 0.72rem; padding: 5px 4px; white-space: nowrap; }
+}
+
+/* 手机横握（未进沉浸模式也生效）：同一套画布优先布局，避免页面被纵向内容挤压 */
+@media (orientation: landscape) and (max-height: 640px) {
+  html,
+  body { height: 100%; overflow: hidden; }
+  .app-shell { height: 100vh; height: 100dvh; padding: 6px; gap: 6px; }
+  .top-bar { padding: 6px 10px; gap: 6px; flex-wrap: nowrap; }
+  .subtitle,
+  .sun-logo,
+  .legend-bar,
+  .comparison-card { display: none; }
+  .brand h1 { font-size: 0.9rem; white-space: nowrap; }
+  .header-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .header-controls::-webkit-scrollbar { display: none; }
+  .header-controls > * { flex-shrink: 0; }
+  .header-controls button { white-space: nowrap; }
+  .main-grid { flex: 1 1 auto; min-height: 0; flex-direction: row; gap: 6px; }
+  .stage-card { position: relative; flex: 1 1 auto; min-width: 0; min-height: 0; padding: 8px; gap: 8px; overflow: hidden; }
+  .canvas-wrap { flex: 1 1 auto; height: auto; min-height: 0; }
+  /* 时钟/直射点改为覆盖在画布左上角，把高度让给画布 */
+  .stage-header { position: absolute; left: 18px; top: 14px; right: 130px; z-index: 3; gap: 8px; pointer-events: none; }
+  .clock-time { font-size: 1.35rem; }
+  .solar-meta { gap: 12px; }
+  .meta-v { font-size: 0.8rem; }
+  .canvas-hint { display: none; }
+  .timeline-panel { flex: 0 0 auto; gap: 8px; }
+  .playback-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .playback-row::-webkit-scrollbar { display: none; }
+  .quick-jumps { flex-wrap: nowrap; }
+  .cities-panel { flex: 0 0 210px; min-height: 0; padding: 12px; gap: 10px; overflow-y: auto; }
+  .city-cards { grid-template-columns: 1fr; max-height: none; }
+  .panel-note { display: none; }
+  .panel-title-row h2 { font-size: 0.9rem; }
+  .city-tab { font-size: 0.72rem; padding: 5px 4px; white-space: nowrap; }
+}
 
 /* 版本号：发版必改 */
