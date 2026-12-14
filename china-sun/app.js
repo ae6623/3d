@@ -1252,7 +1252,7 @@ function elevToColor(elev) {
 
 function drawComparisonChart() {
   const dpr = window.devicePixelRatio || 1;
-  const rect = compCanvas.getBoundingClientRect();
+  const rect = { width: compCanvas.offsetWidth, height: compCanvas.offsetHeight };
   compCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
   compCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
   compCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1581,7 +1581,9 @@ function drawHelixView(ctx, w, h) {
 
 function renderAll() {
   const dpr = window.devicePixelRatio || 1;
-  const rect = simCanvas.getBoundingClientRect();
+  // 使用布局尺寸（offsetWidth/Height）：与 getBoundingClientRect 在无变换时一致，
+  // 且在横屏模式的 CSS 旋转兜底下不会宽高颠倒
+  const rect = { width: simCanvas.offsetWidth, height: simCanvas.offsetHeight };
   simCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
   simCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
   simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -927,3 +927,27 @@ body {
     display: none;
   }
 }
+
+/* 横竖屏切换按钮（头部最右侧） */
+.orient-btn {
+  white-space: nowrap;
+}
+
+/* 横屏 CSS 兜底：不支持方向锁的移动端，整页旋转 90° 模拟横屏 */
+body.force-landscape {
+  overflow: hidden;
+  background: #040812;
+}
+
+body.force-landscape .app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  height: 100vw;
+  transform: rotate(90deg) translateY(-100%);
+  transform-origin: top left;
+  overflow-y: auto;
+  background: #040812;
+  z-index: 50;
+}
